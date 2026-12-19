@@ -1,0 +1,120 @@
+$ErrorActionPreference = 'Stop'
+$src = $args[0]
+$stage = Join-Path $env:TEMP 'wechat-analysis-npm-stage'
+$repo = '1501343347/dsh-wechat-analysis'
+$gitUrl = "https://github.com/$repo.git"
+$tokenFile = Join-Path $env:TEMP 'dsh-publish-gh.token'
+$tok = (Get-Content -Raw -Encoding ASCII $tokenFile).Trim()
+$h = @{ Authorization = "Bearer $tok"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+
+Write-Host '[1/6] prepare staging directory'
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Path $stage | Out-Null
+Get-ChildItem -Force $src | Where-Object { $_.Name -ne '.git' -and $_.Name -notlike 'publish-*.ps1' } | ForEach-Object {
+  Copy-Item -Force -Recurse -LiteralPath $_.FullName -Destination (Join-Path $stage $_.Name)
+}
+$pycache = Join-Path $stage 'engine\__pycache__'
+if (Test-Path $pycache) { Remove-Item -Recurse -Force $pycache }
+
+Write-Host '[2/6] adjust package metadata for distribution'
+$pkgPath = Join-Path $stage 'package.json'
+$orig = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
+$pkg = [ordered]@{
+  name = 'dsh-wechat-analysis'
+  version = '1.0.0'
+  description = 'DeepSeek Harness plugin: distills WeChat group chat history into Chinese HTML reports and PNG long images.'
+  type = 'module'
+  exports = $orig.exports
+  files = $orig.files
+  dsh = $orig.dsh
+  repository = [ordered]@{ type = 'git'; url = $gitUrl }
+  homepage = "https://github.com/$repo#readme"
+  bugs = [ordered]@{ url = "https://github.com/$repo/issues" }
+  author = '1501343347'
+  license = 'MIT'
+  keywords = @('deepseek-harness','dsh-plugin','wechat','chat-analysis','report')
+}
+$pkgJson = $pkg | ConvertTo-Json -Depth 20
+[System.IO.File]::WriteAllText($pkgPath, $pkgJson, (New-Object System.Text.UTF8Encoding($false)))
+
+$patchPath = Join-Path $stage 'cordis.patch.yml'
+$patch = (Get-Content -Raw -Encoding UTF8 $patchPath) -replace "'@local/wechat-analysis'", "'dsh-wechat-analysis'"
+[System.IO.File]::WriteAllText($patchPath, $patch, (New-Object System.Text.UTF8Encoding($false)))
+
+Write-Host '[3/6] npm pack'
+Push-Location $stage
+try {
+  $packOut = npm pack --pack-destination $stage --json 2>&1 | Out-String
+  Write-Host $packOut
+  if ($LASTEXITCODE -ne 0) { throw "npm pack failed: $packOut" }
+}
+finally { Pop-Location }
+$tgz = Get-ChildItem -Path $stage -Filter '*.tgz' | Select-Object -First 1
+if (-not $tgz) { throw 'no tarball produced by npm pack' }
+Write-Host "tarball=$($tgz.FullName) size=$($tgz.Length)"
+
+Write-Host '[4/6] create GitHub release'
+$releaseBody = @(
+  '## WeChat Group Digest',
+  '',
+  'A DeepSeek Harness plugin that distills WeChat group chat logs into Chinese HTML reports and PNG long images.',
+  '',
+  '- Pick a workspace and preset, choose a group and time window, then fetch, analyze, render and quality-check in one flow.',
+  '- Reports use group nicknames only: no real names or organization notes.',
+  '- Includes group-rule findings, graduated handling suggestions and verifiable quotes.',
+  '',
+  'Install:',
+  '',
+  '```sh',
+  'dsh plugin add https://github.com/1501343347/dsh-wechat-analysis/releases/download/v1.0.0/dsh-wechat-analysis-1.0.0.tgz',
+  '```',
+  '',
+  'Or install from source: `dsh plugin add https://github.com/1501343347/dsh-wechat-analysis.git`',
+  '',
+  'MIT license.'
+) -join "`n"
+$release = @{
+  tag_name = 'v1.0.0'
+  name = 'v1.0.0 - WeChat Group Digest'
+  body = $releaseBody
+  draft = $false
+  prerelease = $false
+  generate_release_notes = $false
+} | ConvertTo-Json -Depth 10
+try {
+  $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases" -Method Post -Headers $h -Body $release -TimeoutSec 60
+}
+catch {
+  $err = $_.ErrorDetails.Message
+  if ($err -match 'already_exists') {
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/v1.0.0" -Headers $h -TimeoutSec 60
+  } else { throw }
+}
+$relId = $rel.id
+Write-Host "release id=$relId upload_url=$($rel.upload_url)"
+
+Write-Host '[5/6] upload tarball asset'
+$assetName = $tgz.Name
+$uploadUrl = "https://uploads.github.com/repos/$repo/releases/$relId/assets?name=$assetName"
+$uh = @{ Authorization = "Bearer $tok"; Accept = 'application/vnd.github+json'; 'Content-Type' = 'application/gzip' }
+try {
+  $asset = Invoke-RestMethod -Uri $uploadUrl -Method Post -Headers $uh -InFile $tgz.FullName -TimeoutSec 120
+  Write-Host "asset=$($asset.name) url=$($asset.browser_download_url)"
+}
+catch {
+  $err = $_.ErrorDetails.Message
+  if ($err -match 'already_exists') {
+    $assets = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/$relId/assets" -Headers $h -TimeoutSec 60
+    $existing = $assets | Where-Object { $_.name -eq $assetName }
+    if ($existing) {
+      Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/assets/$($existing.id)" -Method Delete -Headers $h -TimeoutSec 60 | Out-Null
+      $asset = Invoke-RestMethod -Uri $uploadUrl -Method Post -Headers $uh -InFile $tgz.FullName -TimeoutSec 120
+      Write-Host "asset re-uploaded=$($asset.browser_download_url)"
+    } else { throw }
+  } else { throw }
+}
+
+Write-Host '[6/6] verify download URL'
+$verifyUrl = "https://github.com/$repo/releases/download/v1.0.0/$assetName"
+$resp = Invoke-WebRequest -Uri $verifyUrl -Method Head -MaximumRedirection 5 -UseBasicParsing -TimeoutSec 60
+Write-Host "verify status=$($resp.StatusCode) content-length=$($resp.Headers['Content-Length'])"

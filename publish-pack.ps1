@@ -1,0 +1,57 @@
+$ErrorActionPreference = 'Stop'
+$src = 'C:\DeepSeek works\插件创造\wechat-analysis'
+$stage = Join-Path $env:TEMP 'wechat-analysis-npm-stage'
+$gitUrl = 'https://github.com/1501343347/dsh-wechat-analysis.git'
+
+Write-Host "[1/5] prepare staging directory: $stage"
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Path $stage | Out-Null
+$items = Get-ChildItem -Force $src | Where-Object { $_.Name -ne '.git' -and $_.Name -ne 'publish-pack.ps1' }
+foreach ($i in $items) {
+  Copy-Item -Force -Recurse -LiteralPath $i.FullName -Destination (Join-Path $stage $i.Name)
+}
+
+Write-Host '[2/5] adjust package metadata for npm'
+$pkgPath = Join-Path $stage 'package.json'
+$pkg = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
+$pkg.name = 'dsh-wechat-analysis'
+$pkg.version = '1.0.0'
+$pkg.description = 'DeepSeek Harness plugin: distills WeChat group chat history into Chinese HTML reports and PNG long images.'
+$pkg.PSObject.Properties.Remove('private')
+$pkg.repository = [ordered]@{ type = 'git'; url = $gitUrl }
+$pkg.homepage = 'https://github.com/1501343347/dsh-wechat-analysis#readme'
+$pkg.bugs = [ordered]@{ url = 'https://github.com/1501343347/dsh-wechat-analysis/issues' }
+$pkg.author = '1501343347'
+$pkg.license = 'MIT'
+$pkg.keywords = @('deepseek-harness','dsh-plugin','wechat','chat-analysis','report')
+$pkg | ConvertTo-Json -Depth 20 | Set-Content -Encoding UTF8 -NoNewline $pkgPath
+
+$patchPath = Join-Path $stage 'cordis.patch.yml'
+$patch = Get-Content -Raw -Encoding UTF8 $patchPath
+$patch = $patch -replace "'@local/wechat-analysis'", "'dsh-wechat-analysis'"
+Set-Content -Encoding UTF8 -NoNewline $patchPath $patch
+
+Write-Host '[3/5] npm pack dry-run'
+Push-Location $stage
+try { npm pack --dry-run --json | Out-String | Write-Host }
+finally { Pop-Location }
+
+Write-Host '[4/5] publish to npm (token from clipboard)'
+$token = (Get-Clipboard -Raw).Trim()
+if (-not $token) { throw 'No token in clipboard' }
+$npmrc = Join-Path $stage '.npmrc'
+"//registry.npmjs.org/:_authToken=$token" | Set-Content -Encoding ASCII -NoNewline $npmrc
+Push-Location $stage
+try {
+  npm publish --access public 2>&1 | Out-String | Write-Host
+  if ($LASTEXITCODE -ne 0) { throw "npm publish failed with exit code $LASTEXITCODE" }
+}
+finally {
+  Remove-Item -Force $npmrc -ErrorAction SilentlyContinue
+  Pop-Location
+}
+
+Write-Host '[5/5] verify npm registry'
+Start-Sleep -Seconds 3
+$v = Invoke-RestMethod -Uri 'https://registry.npmjs.org/dsh-wechat-analysis/latest' -TimeoutSec 30
+"name=$($v.name) version=$($v.version) tarball=$($v.dist.tarball) repository=$($v.repository.url)" | Write-Host
