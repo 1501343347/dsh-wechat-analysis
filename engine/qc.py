@@ -9,7 +9,7 @@
                  正文、发言人、群名中；是否残留 wxid_、 senderDisplay 原文是否出现）
 round-1 新增（基于可选 analysis.json）：
     4. duplicate         —— 跨板块重复 / 重复块（warn）
-   5. profile_empty     —— 成员画像全空占位（error）
+   5. profile_empty     —— 深度画像核心字段全空占位（error）；tier=light 的客观事实卡合法，不参与
    6. quote_truncation  —— 超长无标点金句疑似截断（warn）
    7. timestamp         —— UTC ISO 生成时间需本地化的非阻断提示（warn，ok=True）
    8. degraded          —— analysis.degraded 非空（warn）
@@ -118,7 +118,9 @@ def _load_json(path):
 def _visible_text_from_html(html_text: str) -> str:
     t = re.sub(r"(?is)<(?:script|style)\b[^>]*>.*?</(?:script|style)>", " ", html_text)
     t = re.sub(r"(?s)<!--.*?-->", " ", t)
-    t = re.sub(r"(?s)<[^>]{1,300}>", " ", t)
+    # 长属性标签也要完整剥离：合法搜索结果链接的 href 含整段 URL 编码标题，常超过 300 字符；
+    # 若截断阈值太小，属性里的 %XX 会被误当成「报告可见文本」而触发代码残留误报。
+    t = re.sub(r"(?s)<[^>]{1,4000}>", " ", t)
     t = _html.unescape(t)
     return re.sub(r"[ \t]+", " ", t)
 
@@ -171,7 +173,13 @@ def _flatten_strings(value):
 
 
 def _analysis_sections(analysis):
-    """从 analysis.json 收集可比较的正文片段：[(section_name, text), ...]。"""
+    """从 analysis.json 收集可比较的正文片段：[(section_name, text), ...]。
+
+    支持 wa-analysis/v1（threads 的 title/summary/stance，quotes 的 text/comment，
+    modules 的 summary + findings[].{claim,evidence[].quote,action}，profiles 的
+    文字字段）以及旧版结构。画像的逐字 quotes 是选摘而非新写正文，与金句墙/主线
+    证据天然同源，不参与重复检测以免误报。
+    """
     sections = []
     if not isinstance(analysis, dict):
         return sections
@@ -181,23 +189,46 @@ def _analysis_sections(analysis):
     threads = gd.get("mainThreads") or []
     for i, t in enumerate(threads if isinstance(threads, list) else []):
         if isinstance(t, dict):
-            txt = " ".join(str(t.get(k) or "") for k in ("title", "summary"))
+            txt = " ".join(str(t.get(k) or "") for k in ("title", "summary", "stance"))
             if txt.strip():
                 srcs.append((f"mainThreads[{i}]", txt))
     quotes = gd.get("quotes") or []
     for i, q in enumerate(quotes if isinstance(quotes, list) else []):
         if isinstance(q, dict) and str(q.get("text") or "").strip():
-            srcs.append((f"quotes[{i}]", str(q.get("text"))))
+            txt = " ".join(str(q.get(k) or "") for k in ("text", "comment"))
+            srcs.append((f"quotes[{i}]", txt))
     modules = analysis.get("modules") or []
     for i, m in enumerate(modules if isinstance(modules, list) else []):
         if isinstance(m, dict):
-            txt = " ".join(_flatten_strings(m.get("content")))
+            parts = [str(m.get("summary") or ""), str(m.get("content") or "")]
+            findings = m.get("findings") or []
+            if isinstance(findings, list):
+                for f in findings:
+                    if not isinstance(f, dict):
+                        continue
+                    parts.append(str(f.get("claim") or ""))
+                    parts.append(str(f.get("action") or ""))
+                    ev = f.get("evidence") or []
+                    if isinstance(ev, list):
+                        for e in ev:
+                            if isinstance(e, dict):
+                                parts.append(str(e.get("quote") or ""))
+            txt = " ".join(x for x in parts if x.strip())
+            if not txt.strip():
+                txt = " ".join(_flatten_strings(m.get("content")))
             if txt.strip():
                 srcs.append((f"modules[{i}]", txt))
     profiles = analysis.get("profiles") or []
     for i, p in enumerate(profiles if isinstance(profiles, list) else []):
         if isinstance(p, dict):
-            txt = " ".join(str(p.get(k) or "") for k in ("oneLiner", "oneliner", "quote", "summary"))
+            tier = str(p.get("tier") or "").strip().lower()
+            # tier=light 或空 quotes 的画像在报告中只呈现为客观参与事实卡（模板化 oneLiner），
+            # 不是需要去重的新写正文；参与重复扫描会产生大量同模板误报。
+            if tier == "light" or (tier in ("core", "active") and not p.get("quotes")):
+                continue
+            txt = " ".join(str(p.get(k) or "") for k in (
+                "oneLiner", "oneliner", "quote", "summary", "role", "behavior", "impact", "style",
+            ))
             if txt.strip():
                 srcs.append((f"profiles[{i}]", txt))
     return srcs
@@ -284,15 +315,22 @@ def _is_placeholder_value(v) -> bool:
 
 
 def _profile_empty_hits(analysis, limit=6):
-    """成员画像 traits/topics/quotes/oneliner/role 全为空或占位 → 标记。"""
+    """深度画像核心字段全为空或占位 → 标记。
+
+    wa-analysis/v1 中 tier=light 的成员按设计只给客观参与事实（oneLiner/activity，
+    role/traits/quotes 均可为空），渲染层也会降级为客观记录，不属于空画像缺陷。
+    """
     profiles = (analysis or {}).get("profiles") or [] if isinstance(analysis, dict) else []
-    fields = ("traits", "topics", "quotes", "oneLiner", "oneliner", "role", "style")
+    fields = ("traits", "topics", "quotes", "oneLiner", "oneliner", "role", "style", "behavior", "impact")
     hits = []
     for i, p in enumerate(profiles if isinstance(profiles, list) else []):
         if not isinstance(p, dict):
             continue
+        tier = str(p.get("tier") or "").strip().lower()
+        if tier == "light":
+            continue
         if all(_is_placeholder_value(p.get(f)) for f in fields):
-            hits.append({"index": i, "excerpt": str(p.get("name") or p.get("label") or f"profiles[{i}]")[:60]})
+            hits.append({"index": i, "excerpt": str(p.get("name") or p.get("nickname") or p.get("label") or f"profiles[{i}]")[:60]})
     return len(hits), hits[:limit]
 
 
@@ -344,7 +382,61 @@ def _degraded_hits(analysis, limit=6):
     return len(hits), hits[:limit]
 
 
-def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None):
+_ADVICE_PROMISE_RE = re.compile(
+    r"^(?:(?:请|建议|需要|要|可以|尽量|多多|积极|主动|持续|进一步|加强|提高|提升|增强|促进|增加|改善|重视|注重|营造|保持|维护|鼓励)"
+    r"(?:群内|群里|群友|成员|大家|日常|平时|更多|彼此|之间|良好|积极|有效|整体|团队)*"
+    r"(?:沟通|互动|交流|参与|活跃|活跃度|氛围|讨论|关系|粘性|凝聚力|反馈|分享|表达|联系|温度|内容质量|质量|管理|运营)"
+    r"(?:多|积极|主动|多多|及时|加强)?(?:沟通|互动|交流|参与|发言|分享|反馈)?)+$"
+)
+
+
+def _is_generic_advice_text(value):
+    norm = re.sub(r"[\s，,。.!！?？、；;：:]+", "", str(value or ""))
+    return not norm or bool(_ADVICE_PROMISE_RE.fullmatch(norm))
+
+
+def _recommendation_hits(analysis, limit=6):
+    """检查可执行建议是否存在、是否只有空口号。没有 recommendations 字段的旧分析不误报。"""
+    if not isinstance(analysis, dict) or "recommendations" not in analysis:
+        return None
+    raw = analysis.get("recommendations")
+    issues = []
+    if not isinstance(raw, list) or not raw:
+        return [{"where": "recommendations", "why": "报告没有专业建议"}]
+    if len(raw) > 4:
+        issues.append({"where": "recommendations", "why": "建议超过 4 条，未按重点收敛"})
+    for i, rec in enumerate(raw):
+        where = f"recommendations[{i}]"
+        if not isinstance(rec, dict):
+            issues.append({"where": where, "why": "建议不是结构化对象"})
+            continue
+        text_fields = {
+            "title": str(rec.get("title") or "").strip(),
+            "phenomenon": str(rec.get("phenomenon") or "").strip(),
+            "basis": str(rec.get("basis") or "").strip(),
+            "success": str(rec.get("success") or "").strip(),
+        }
+        missing = [k for k, v in text_fields.items() if len(v) < (4 if k == "title" else 6)]
+        if missing:
+            issues.append({"where": where, "why": "缺少 " + "/".join(missing)})
+        actions = rec.get("actions")
+        actions = [str(a).strip() for a in actions if str(a).strip()] if isinstance(actions, list) else []
+        if len(actions) < 2:
+            issues.append({"where": where, "why": "可执行动作少于 2 步"})
+        elif any(len(a) < 10 for a in actions):
+            issues.append({"where": where, "why": "动作步骤过短，缺少具体做法"})
+        for key, value in list(text_fields.items()) + [(f"actions[{n}]", a) for n, a in enumerate(actions)]:
+            if value and _is_generic_advice_text(value):
+                issues.append({"where": where, "why": f"{key} 只是通用口号"})
+            if re.search(r"口径与质检|系统提示|未返回可解析|undefined|\[object Object\]", value):
+                issues.append({"where": where, "why": f"{key} 含内部流程词或占位符"})
+        if len(issues) >= limit:
+            break
+    return issues[:limit]
+
+
+def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None,
+            skip_mojibake=False, skip_code_chars=False):
     clean = _load_json(clean_path)
     checks = []
     analysis = None
@@ -381,38 +473,59 @@ def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None)
             html_units = []
     scan_units = units + html_units
 
-    # 1. garble
-    gc, gs, gb = _scan_patterns(scan_units, [("garble", p) for p in GARBLE_PATTERNS])
-    checks.append({
-        "key": "garble", "label": "乱码扫描", "ok": gc == 0, "severity": "error", "count": gc,
-        "detail": "未发现 U+FFFD、锟斤拷、烫烫烫、ÃÂ 类 mojibake 或控制字符。" if gc == 0 else f"发现 {gc} 处疑似乱码/控制字符。",
-        "by_pattern": gb,
-    })
+    skipped_keys = []
+    # 1. garble（宿主按 settings.scanMojibake 传 --skip-mojibake；跳过时明确标注 skipped，不计失败）
+    if skip_mojibake:
+        gc, gs, gb = 0, [], {}
+        skipped_keys.append("garble")
+        checks.append({
+            "key": "garble", "label": "乱码扫描", "ok": True, "severity": "error", "count": 0,
+            "skipped": True,
+            "detail": "已按设置跳过乱码扫描（scanMojibake 关闭），未执行乱码/控制字符检测。",
+            "by_pattern": gb,
+        })
+    else:
+        gc, gs, gb = _scan_patterns(scan_units, [("garble", p) for p in GARBLE_PATTERNS])
+        checks.append({
+            "key": "garble", "label": "乱码扫描", "ok": gc == 0, "severity": "error", "count": gc,
+            "detail": "未发现 U+FFFD、锟斤拷、烫烫烫、ÃÂ 类 mojibake 或控制字符。" if gc == 0 else f"发现 {gc} 处疑似乱码/控制字符。",
+            "by_pattern": gb,
+        })
 
     # 2. code
     # 全集：网址保留原样（wxid / XML / 占位 / 加密字段 / %XX / 表情标记 / 字面转义等照样抓）；
     # 去网址集：只用于 hex_run24 / base64_run40，避免把政府网站长编号等真实链接误判为残留。
-    cc = 0
-    cs = []
-    cb = {}
-    for where, text in scan_units:
-        if not text:
-            continue
-        full, nourl = _code_units_for_text(text)
-        for name, pat in CODE_PATTERNS:
-            src = nourl if name in CODE_PATTERNS_NO_URL else full
-            rx = re.compile(pat, re.I)
-            m = rx.search(src)
-            if m:
-                cc += 1
-                cb[name] = cb.get(name, 0) + 1
-                if len(cs) < 6:
-                    cs.append({"where": where, "pattern": name, "excerpt": src[max(0, m.start() - 24) : m.end() + 24].replace("\n", " ")})
-    checks.append({
-        "key": "code", "label": "代码字符扫描", "ok": cc == 0, "severity": "error", "count": cc,
-        "detail": "未发现 wxid、XML、加密字段、占位模板、字面转义、%XX 或微信表情标记残留。" if cc == 0 else f"发现 {cc} 处疑似代码/模板/表情标记残留。",
-        "by_pattern": cb,
-    })
+    if skip_code_chars:
+        cc, cs, cb = 0, [], {}
+        skipped_keys.append("code")
+        checks.append({
+            "key": "code", "label": "代码字符扫描", "ok": True, "severity": "error", "count": 0,
+            "skipped": True,
+            "detail": "已按设置跳过代码字符扫描（scanCodeChars 关闭），未执行 wxid/XML/占位模板/字面转义/%XX/表情标记检测。",
+            "by_pattern": cb,
+        })
+    else:
+        cc = 0
+        cs = []
+        cb = {}
+        for where, text in scan_units:
+            if not text:
+                continue
+            full, nourl = _code_units_for_text(text)
+            for name, pat in CODE_PATTERNS:
+                src = nourl if name in CODE_PATTERNS_NO_URL else full
+                rx = re.compile(pat, re.I)
+                m = rx.search(src)
+                if m:
+                    cc += 1
+                    cb[name] = cb.get(name, 0) + 1
+                    if len(cs) < 6:
+                        cs.append({"where": where, "pattern": name, "excerpt": src[max(0, m.start() - 24) : m.end() + 24].replace("\n", " ")})
+        checks.append({
+            "key": "code", "label": "代码字符扫描", "ok": cc == 0, "severity": "error", "count": cc,
+            "detail": "未发现 wxid、XML、加密字段、占位模板、字面转义、%XX 或微信表情标记残留。" if cc == 0 else f"发现 {cc} 处疑似代码/模板/表情标记残留。",
+            "by_pattern": cb,
+        })
 
     # 3. name compliance
     terms = []
@@ -435,9 +548,7 @@ def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None)
                 break
         if re.search(r"wxid_[A-Za-z0-9_-]+", text):
             name_hits.append({"where": where, "pattern": "wxid_in_name_or_text", "excerpt": text[:120].replace("\n", " ")})
-    for t in terms:
-        if t and t in gname:
-            name_hits.append({"where": "group.name", "pattern": "forbidden_term", "excerpt": gname[:120]})
+    # 注：group.name 已在 units 中扫描，这里不再重复追加，避免同一处命中计数翻倍。
     if html_text:
         for t in terms:
             if t and t in html_text:
@@ -467,6 +578,8 @@ def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None)
     checks.append({
         "key": "profile_empty", "label": "空画像扫描", "ok": pec == 0, "count": pec,
         "severity": "error",
+        # 宿主只对这一项做有限自愈；下标让修复严格限定在 QC 实际命中的成员。
+        "samples": pe_samples,
         "detail": "成员画像均有有效内容。" if pec == 0 else f"发现 {pec} 位成员画像的 traits/topics/quotes/oneliner/role 全为空或占位。",
     })
 
@@ -493,6 +606,16 @@ def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None)
         "detail": "未记录降级项。" if deg_count == 0 else f"analysis.degraded 非空，含 {deg_count} 项降级/未完成环节。",
     })
 
+    # 9. recommendations：每份新报告必须有针对读者角色与目的的实操建议。
+    rec_issues = _recommendation_hits(analysis)
+    if rec_issues is not None:
+        rc = len(rec_issues)
+        checks.append({
+            "key": "recommendations", "label": "专业建议可用性扫描", "ok": rc == 0, "severity": "error", "count": rc,
+            "detail": "专业建议包含针对的现象、依据、具体动作与可观察的完成判据。" if rc == 0
+            else f"专业建议存在 {rc} 项不可用问题（缺失、空泛口号或缺少可执行步骤）。",
+        })
+
     # 既有三项（garble / code / name）统一标注 severity='error'；
     # 新增项按性质标注 error / warn。为兼容旧调用方，若所有检查都没有 severity 字段，
     # 则退化为「全部检查都必须 ok」的旧逻辑。
@@ -511,15 +634,25 @@ def qc_scan(clean_path, forbidden_path=None, html_path=None, analysis_path=None)
         samples["profile_empty"] = pe_samples
         samples["quote_truncation"] = qt_samples
         samples["timestamp"] = tsamples
-        samples["degraded"] = deg_samples
+    samples["degraded"] = deg_samples
+    if rec_issues is not None:
+        samples["recommendations"] = rec_issues
     stats = {
         "messages": len(clean.get("messages", []) or []),
         "speakers": len(clean.get("speakers", []) or []),
         "group": gname,
         "scannedHtmlChars": len(html_text),
         "analysisLoaded": analysis is not None,
+        "skipped": list(skipped_keys),
     }
-    return {"ok": ok, "checks": checks, "samples": samples, "stats": stats}
+    return {"ok": ok, "checks": checks, "samples": samples, "stats": stats, "skipped": list(skipped_keys)}
+
+
+def _flag_on(value):
+    """解析 --skip-* 开关：不带值（const="1"）或 1/true/yes/on 视为开启，0/false/no/off 视为关闭。"""
+    if value is None:
+        return False
+    return str(value).strip().lower() not in ("", "0", "false", "no", "off")
 
 
 def main(argv=None):
@@ -530,6 +663,10 @@ def main(argv=None):
     ap.add_argument("--html", "--report", dest="html", default=None, help="可选：报告 HTML 路径，扫描其可见文本")
     ap.add_argument("--analysis", default=None, help="可选：analysis.json 路径，用于重复/画像/金句/降级/时间戳检查（缺失则优雅跳过）")
     ap.add_argument("--out", default=None, help="可选：把 QC 结果写入该 JSON 文件")
+    ap.add_argument("--skip-mojibake", nargs="?", const="1", default=None,
+                    help="跳过乱码扫描（宿主按 settings.scanMojibake=false 传入；不带值或 1/true 生效，输出标注 skipped）")
+    ap.add_argument("--skip-code-chars", nargs="?", const="1", default=None,
+                    help="跳过代码字符扫描（宿主按 settings.scanCodeChars=false 传入；不带值或 1/true 生效，输出标注 skipped）")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
@@ -550,7 +687,9 @@ def main(argv=None):
         if cand_a.is_file():
             analysis_p = str(cand_a)
     try:
-        res = qc_scan(str(clean_p), forb, args.html, analysis_p)
+        res = qc_scan(str(clean_p), forb, args.html, analysis_p,
+                      skip_mojibake=_flag_on(args.skip_mojibake),
+                      skip_code_chars=_flag_on(args.skip_code_chars))
     except Exception as e:
         res = {"ok": False, "error": {"code": "scan_failed", "message": f"QC 扫描失败：{type(e).__name__}: {e}"}, "checks": []}
         _emit(args.out, res)

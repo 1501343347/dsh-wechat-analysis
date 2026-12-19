@@ -96,12 +96,13 @@
   var TIME_MODES = [
     { id: 'all', label: '全部' },
     { id: 'last7d', label: '最近 7 天' },
+    { id: 'last14d', label: '最近 14 天' },
     { id: 'last30d', label: '最近 30 天' },
     { id: 'custom', label: '自定义起止' },
     { id: 'lastN', label: '最近 N 天' }
   ];
   var MODE_ALIAS = {
-    all: 'all', last7: 'last7d', last7d: 'last7d', last30: 'last30d', last30d: 'last30d', custom: 'custom', lastN: 'lastN', lastn: 'lastN'
+    all: 'all', last7: 'last7d', last7d: 'last7d', last14: 'last14d', last14d: 'last14d', last30: 'last30d', last30d: 'last30d', custom: 'custom', lastN: 'lastN', lastn: 'lastN'
   };
   /* 分析风格：宿主 STYLES 映射的键，仅改变语气/取向，不改 JSON 结构 */
   var STYLE_OPTIONS = [
@@ -112,40 +113,120 @@
     { value: 'affirmative', label: '肯定' },
     { value: 'sycophant', label: '舔狗' }
   ];
+  /* 内置回退模板：与宿主 /api/templates 的 10 个场景模板保持同形（name/role/purpose/description/timeRange/style/modules）。
+   * 运行时仍以后端实时返回为准；这里只在接口失败或未加载时兜底。 */
   var QUICK_TEMPLATES = {
-    weekly: {
-      name: '群聊周报', desc: '最近 7 天 · 3 个字段', timeRange: 'last7d',
+    'owner-vitality': {
+      name: '群主 · 提活诊断', role: '群主 / 社群运营', purpose: '找出群里的活跃节律、能带节奏的人和话题，给出下周可直接执行的提活动作，让更多人愿意开口。',
+      adviceFocus: '面向群主给出提活行动：锁定具体活跃时段与冷场窗口、可复用的点火话题或开场话术、低打扰的成员联动；写清何时试、谁来发、如何判断带动效果。',
+      description: '最近 14 天 · 活跃时段 / 点火话题 / 带动者 / 提活话术', timeRange: 'last14d', style: 'affirmative',
       modules: [
-        { label: '本周热议话题', requirement: '梳理本周群内讨论最多的 3–5 个话题，分别说明起因、主要观点与阶段性结论。', enabled: true },
-        { label: '值得记住的金句', requirement: '摘录 3–5 句有观点、有温度或有趣的原话，标注发言人，并简短说明为什么值得记住。', enabled: true },
-        { label: '下周可以聊什么', requirement: '根据本周的讨论和尚未解决的问题，给出 2–3 个下周可以继续聊或线下跟进的话题建议。', enabled: true }
+        { label: '活跃节律与冷场窗口', requirement: '结合系统给出的分时、星期与逐日统计，用具体数字指出 2 个最值得发起话题的活跃时段和 1–2 个冷场窗口。判断必须与统计一致；再引用 1–2 条真实消息，说明活跃时大家通常在聊什么、冷场前话题是怎么断掉的。', enabled: true },
+        { label: '点火话题与可直接用的话术', requirement: '找出 2–3 类曾让多人接话的话题类型，用原文证据说明它为何能点燃讨论（低门槛、有共鸣、有争议或实用等）。每类给出 1 条符合本群语气的开场话术，可直接复制发送；不要编造群外热点或数据。', enabled: true },
+        { label: '关键带动者与低打扰联动', requirement: '识别 2–3 位对他人接话影响最大的成员（不只按发言量）：说明他们具体怎么带动讨论（抛问题、接梗、给帮助、总结等），各引 1 条本人发言和 1 条他人回应作证。给群主 1–2 条自然、不尴尬的联动建议，如邀请谁补位、向谁请教什么。', enabled: true }
       ]
     },
-    people: {
-      name: '成员画像集', desc: '全部记录 · 3 个字段', timeRange: 'all',
+    'moderator-order': {
+      name: '群管理 · 秩序雷达', role: '群管理员 / 社群治理者', purpose: '尽早发现可能升级的摩擦、刷屏、广告与规则争议，用最少干预维持群秩序，避免误伤正常交流。',
+      adviceFocus: '面向群管理员给出分级、克制、对事不对人的秩序行动：先澄清或私聊提醒还是公开说明，何时介入，使用什么简短话术，以及怎样确认冲突降级、避免误伤正常玩笑。',
+      description: '最近 14 天 · 摩擦信号 / 秩序风险 / 共识与分级处理', timeRange: 'last14d', style: 'calm',
       modules: [
-        { label: '性格与表达风格', requirement: '用 2–3 句话概括这位成员在群里的表达风格与性格特点，并给出一句让人记住的一句话印象。', enabled: true },
-        { label: '擅长与常聊', requirement: '根据发言内容，总结他/她常聊的话题、擅长的领域，以及大家通常会找 TA 咨询什么。', enabled: true },
-        { label: '群内角色', requirement: '描述这位成员在群里的角色（例如气氛担当、信息达人、提问者、组织者），并说明依据。', enabled: true }
+        { label: '摩擦点与升级信号', requirement: '找出最近可能引发摩擦的 2–3 个具体事件或互动，按「轻微不适 / 需要关注 / 可能升级」仅基于原文判断程度。写清谁对什么不满、是否有回应或台阶，引用相关各方的原话；不揣测动机、不贴人格标签、不替人下心理结论。若没有明显摩擦，就直说群秩序总体平稳并说明证据边界。', enabled: true },
+        { label: '刷屏、广告与规则风险', requirement: '检查刷屏或重复刷屏、广告引流链接、隐私信息暴露、深夜打扰等秩序风险；只列有原文证据的 2–3 项，说明频次或模式、是否引发他人反感。正常分享和玩笑不要误判，证据不足不列。', enabled: true },
+        { label: '群规共识与分级处理建议', requirement: '从成员明确表达的边界和期望中提炼 2–3 条群规共识或争议点，引用原话。给管理员 1–3 条分级处理建议（提醒、私聊、移出等对应的适用情形）以及可直接复制的简短提醒话术，语气克制、对事不对人；涉及处罚时提醒先核实事实。', enabled: true }
       ]
     },
-    topics: {
-      name: '月度话题盘点', desc: '最近 30 天 · 3 个字段', timeRange: 'last30d',
+    'opinion-leader': {
+      name: '意见领袖 · 议题引领', role: '群内意见领袖 / 话题发起者', purpose: '找到群里关心却还没被讲透的议题与共鸣点，设计有信息增量的议题引领方式，提高讨论质量。',
+      adviceFocus: '面向意见领袖给出议题引领行动：优先在哪个未聊透的问题上发言、怎样把观点转成有增量的提问、要先补充什么材料、邀请哪些有相关经验的成员、如何观察到讨论质量改善。',
+      description: '最近 7 天 · 未被回答的问题 / 共鸣与分歧 / 议题引领方案', timeRange: 'last7d', style: 'neutral',
       modules: [
-        { label: '月度议题盘点', requirement: '归纳本月反复出现的议题，说明每个议题的讨论脉络和变化。', enabled: true },
-        { label: '情绪与氛围', requirement: '描述本月群内整体情绪与氛围的变化，指出高峰与低谷可能对应的原因。', enabled: true },
-        { label: '共识与分歧', requirement: '列出本月没有形成一致意见的话题，分别说明各方的主要立场。', enabled: true }
+        { label: '被问到却没聊透的问题', requirement: '找出 2–4 个群友真实提出、但没有得到充分回答或只得到单一观点的问题；引用提问者原话，说明缺的是哪类信息、经验或回应。已经被聊透或只是反问、起哄的不要列入。', enabled: true },
+        { label: '共鸣点、分歧点与被忽略视角', requirement: '找出近期最能引起多人附和或情绪共鸣的 1–2 个点，以及 1 个存在真实分歧的议题；各用不同成员的原文说明立场，不要只引用一个人，也不要把没表态的人算作支持。', enabled: true },
+        { label: '下周议题引领方案', requirement: '给意见领袖 2–3 个下周可发起的议题（不是直接灌输结论）：每个含 1 条开场提问、需要准备的一条信息增量（材料没有的数据或事实标为「需作者补充核实」）、最适合邀请的 1–2 位成员（基于其此前发言证据）以及怎样算讨论成功。不要编造群外数据。', enabled: true }
+      ]
+    },
+    'joker-vibe': {
+      name: '乐子人 · 接梗与氛围手册', role: '乐子人 / 群内气氛组', purpose: '发现本群真正好笑的梗、接梗点和氛围开关，给出不冷场、不冒犯的玩法和下一句怎么接。',
+      adviceFocus: '面向乐子人给出安全、自然的接梗与整活行动：在哪个具体对话节点接哪类梗、给出可直接发的一句接法、适合跟谁互动、避开哪条真实边界，以及如何从回应判断玩笑接住了且没冒犯。',
+      description: '最近 14 天 · 本群梗图谱 / 氛围开关 / 安全整活清单', timeRange: 'last14d', style: 'sharp',
+      modules: [
+        { label: '本群梗图谱：哪些梗真的响了', requirement: '找出 2–3 个真正引发多人接话、模仿或笑场的群内梗或固定笑点；每个用原文给出至少 2 条证据（出现/起因 + 他人如何接）。能确认最早使用才写谁先说的，不能确认就写「溯源不明」；没人接的自嗨冷笑话不算。', enabled: true },
+        { label: '氛围温度与情绪开关', requirement: '描述这段群聊的 2–3 次氛围升温或降温节点：之前大家在聊什么、谁怎么转了气氛、其他人是否跟上。引用不同成员的原文；不嘲笑或贬低任何成员，不把玩笑解读成现实敌意。', enabled: true },
+        { label: '不冒犯的整活与接梗清单', requirement: '给乐子人 3 条下周可直接用的轻量整活或接梗灵感（对应前面的真实证据），每条附一句可发的开场/接梗话术与适用场景。再列 1–2 条基于本群真实边界或常识的避雷提醒，不能把群友的个人特点或外貌、身份当笑料。', enabled: true }
+      ]
+    },
+    'observer-digest': {
+      name: '旁观者 · 五分钟补课', role: '刚进群的旁观者 / 潜水成员', purpose: '用最少时间看懂群里最近在聊什么、谁是谁、有哪些黑话和梗，以及怎样自然加入话题。',
+      adviceFocus: '面向刚进群或潜水者给出低压力融入行动：先观察什么、选哪个具体话题和时机开口、向谁请教什么、可直接发的第一句话，以及如何判断对方愿意继续聊而不冒犯或像查户口。',
+      description: '最近 7 天 · 群情速览 / 互动关系 / 黑话词典 / 加入切口', timeRange: 'last7d', style: 'neutral',
+      modules: [
+        { label: '五分钟看懂：在聊什么、谁是谁', requirement: '给刚进群或潜水的人一份速览：用 3–5 条说清本期主要话题和进展，再用 3–5 位关键成员的一句话定位（他/她在这些话题里提供什么，引用 1 条本人近期发言）。不要重复完整成员画像，只做入群导航。', enabled: true },
+        { label: '互动关系与容易被忽略的人', requirement: '仅基于可见的回复、点名、接话，找出 2–3 组经常互动的成员组合，以及 1–2 位发言未必多但持续提供信息或善意的人；各给原文证据。不推断私交、现实关系或立场。', enabled: true },
+        { label: '黑话、缩写与群内梗词典', requirement: '挑 3–6 个新人可能看不懂的群内黑话、缩写、昵称代称或梗，给出原文用法和从上下文推断的含义；含义不确定就标「据上下文推测」，宁缺毋滥，不要编造来源。', enabled: true },
+        { label: '自然加入不尴尬的切口', requirement: '给旁观者或新成员 2–3 个现在就能用的话题切口或接话方式：对应哪个还没聊透的话题、可以问谁（显示名）、一句示例话术。要求不冒犯、不像查户口，并引用相关原话。', enabled: true }
+      ]
+    },
+    'creator-selection': {
+      name: '自媒体人 · 选题与素材', role: '自媒体创作者 / 内容编辑', purpose: '从群里真实讨论中筛出有传播力、有信息增量的选题与可引用素材，标清需要另行核实的边界。',
+      adviceFocus: '面向创作者给出选题与内容制作行动：优先做哪个选题切口、受众为何关心、下一步先核实哪些事实或补采什么素材、采用什么内容形式与发布检验方式，严禁把聊天线索直接当已核实事实。',
+      description: '最近 14 天 · 选题切口 / 读者痛点 / 内容形式与核实清单', timeRange: 'last14d', style: 'sharp',
+      modules: [
+        { label: '选题切口：有传播力的 3 个角度', requirement: '从真实讨论中筛 2–3 个有传播力的选题角度。每个写清角度是什么、为什么会被关注（实用、共鸣、反差、争议或信息差）、对应群内原文证据，以及哪些事实还需要作者另行核实。聊天内容只是线索，不能直接当已核实事实。', enabled: true },
+        { label: '读者痛点、误区与反常识经验', requirement: '提炼 2–3 个能迁移到更广读者的痛点、常见误区或反常识经验；每条引用不同群友的原话说明。若只是小圈子自嗨、没有外溢价值就直说，不要硬拔高成公共议题。', enabled: true },
+        { label: '内容形式与补充清单', requirement: '给创作者 2–3 个可执行的内容形式建议（图文、问答、避坑清单、小调查等），分别对应上面的选题，并列出需要补充核实的问题或愿意进一步分享的群友类型。可点名已明确表达分享意愿的人，但不要编造联系方式、授权或未说过的经历。', enabled: true }
+      ]
+    },
+    'event-planner': {
+      name: '活动策划 · 小活动孵化', role: '活动策划 / 社群运营', purpose: '把群里的真实兴趣和未被满足的需求，变成低成本、高参与度的小活动点子与可执行流程。',
+      adviceFocus: '面向活动策划给出可落地的小活动行动：优先验证哪一个真实需求、先办什么低成本形式、何时发出什么邀请文案、谁负责哪个环节、冷场或报名不足怎么调整，以及看哪些参与信号决定继续或停止。',
+      description: '最近 14 天 · 需求信号 / 活动概念 / 预热与执行流程', timeRange: 'last14d', style: 'affirmative',
+      modules: [
+        { label: '兴趣与需求信号', requirement: '找出 2–4 个成员明确表达过的兴趣、困扰、愿望或反复被问到的问题（如想约活动、想学什么、抱怨什么不便）；引用原话并标信号强弱（多人附和或仅一人提及）。不要把未表态的人算进去，也不虚构投票结果。', enabled: true },
+        { label: '3 个低门槛活动点子', requirement: '基于上述信号给 2–3 个具体活动方案：名称、形式（线上/线下/混合）、为什么契合这群人（连到信号证据）、参与门槛与需要的人手。优先低成本、小规模也能成局的方案，没有证据支持的偏好不要编。', enabled: true },
+        { label: '预热—进行—复盘执行单', requirement: '为最推荐的一个活动写可落地流程：预热阶段 1 条群内邀请文案（符合本群语气、不硬广）、发布时间建议（只依据系统统计或已有证据，没有就写需试发）、现场角色分工、冷场或报名的备选方案，以及 2–3 个复盘指标。行动项要具体到谁做什么。', enabled: true }
+      ]
+    },
+    'brand-listening': {
+      name: '品牌产品 · 用户声音雷达', role: '品牌运营 / 产品与客服', purpose: '从真实对话里听见用户明确表达的需求、评价与可跟进线索，输出能转给产品与客服的行动清单。',
+      adviceFocus: '面向品牌运营、产品与客服给出跟进行动：哪条用户声音优先转给哪个责任角色，下一步先核实什么、怎样回应或验证问题、在什么时限和方法验证改善，不虚构承诺、补偿或需求普遍性。',
+      description: '最近 30 天 · 真实评价 / 未满足需求 / 产品客服跟进清单', timeRange: 'last30d', style: 'calm',
+      modules: [
+        { label: '真实评价与触发场景', requirement: '只提取群内明确提到具体品牌、产品或服务的使用评价（正面、负面、中立），每条引用原话并写清评价对象与触发场景。若本期没有明确评价，就直说「本期没有明确的品牌/产品评价」，不要把日常闲聊硬当用户反馈。', enabled: true },
+        { label: '未被满足的需求与现有替代方案', requirement: '找出 2–3 个明确的痛点、抱怨或未满足需求（若有），说明用户现在怎么凑合解决、阻碍是什么，并引用原话。区分功能缺失、体验问题、价格或服务、信息不足；不要替用户杜撰需求。', enabled: true },
+        { label: '给产品与客服的跟进清单', requirement: '把前两项转成 2–4 条可跟进事项：现象、建议责任角色（产品/客服/运营）、优先级（高/中/低）及理由、可公开回应时的回复口径（不承诺未确认的补偿或时间）。每条须有证据，或明确标注「待验证假设」。', enabled: true }
+      ]
+    },
+    'newcomer-guide': {
+      name: '新成员 · 融入破冰指南', role: '刚加入的新成员', purpose: '弄懂这里的交流习惯与边界，找到同频的人，写出不尴尬的第一条消息并自然加入当前话题。',
+      adviceFocus: '面向新成员给出具体融入行动：先补看哪些近期对话、选择谁与哪个当前话题、怎样介绍自己或问一个自然的问题、需避开哪些边界，以及用什么可观察的回应判断可以继续聊。',
+      description: '最近 7 天 · 群内相处习惯 / 同频成员 / 自我介绍与开口话术', timeRange: 'last7d', style: 'affirmative',
+      modules: [
+        { label: '入群须知：这里喜欢怎样的交流', requirement: '根据群成员明显示意或互动反馈，总结 2–4 条这个群的交流习惯与边界（如喜欢简短直接、禁止广告、尊重隐私等）；给原话证据，不要把个人习惯当群规，不明确处写「尚不明确」。', enabled: true },
+        { label: '找到同频的人', requirement: '从近期真实发言中挑 2–3 位与新人在兴趣或需求上可能合拍的成员，说明他们常聊什么、愿意分享或帮助什么，并引用 1 条原话。理由必须来自材料，不臆测性格或私生活。', enabled: true },
+        { label: '自我介绍与第一次开口', requirement: '给新成员 1 条 60 字以内的群内自我介绍模板（符合本群语气、自然不自夸），以及 2–3 条可以接当前话题的第一句话；标注适合对话的对象或时机，并引用当前话题原文。', enabled: true }
+      ]
+    },
+    'knowledge-keeper': {
+      name: '知识官 · 纪要待办追踪', role: '知识管理员 / 项目协作者', purpose: '把群聊里的决定、承诺、待办与未解问题沉淀下来，明确下一步找谁确认，让讨论真正落地。',
+      adviceFocus: '面向知识官或项目协作者给出落地行动：优先整理哪条决定或承诺、找谁在何时确认责任人/截止时间/进展、怎样记录与提醒未决问题、下一次检查什么证据判断待办是否真正闭环。',
+      description: '最近 14 天 · 已定事项 / 承诺与负责人 / 未决问题与下一步', timeRange: 'last14d', style: 'calm',
+      modules: [
+        { label: '已拍板与共识', requirement: '只列材料里明确达成的决定或共识：谁提出、谁确认或附和、具体内容、时间；每条给逐字证据。没有明确拍板就写「本期未见明确决定」，不能把讨论意见或个人建议当成决定。', enabled: true },
+        { label: '承诺、待办与负责人', requirement: '提取成员明确承诺或认领的待办（如「我来…」「明天发…」）：任务、负责人（显示名）、时间点（没有就写未约定）、当前进展线索，必须引用原话。不要把建议、反问或玩笑当承诺。', enabled: true },
+        { label: '悬而未决的问题与下一步', requirement: '列出 2–4 个仍未被回答或未定论的问题：卡在哪里、涉及谁（引用显示名及原话）、建议下一步找谁确认或补什么信息。若材料没有未决问题，就说明没有发现。', enabled: true }
       ]
     }
   };
-  /* 分析模块默认结构：参照既有报告（话题/主线/金句/角色/氛围/待办），新建预设即预置。 */
+  /* 分析专题默认结构：与宿主 DEFAULT_MODULES 逐项一致；新建空白预设时预置，
+   * 不再是旧版「话题/主线/角色/待办」六件套（旧结构已由专题观察 findings 取代）。 */
   var DEFAULT_MODULES = [
-    { key: 'topics', label: '热议话题', requirement: '梳理这段时间内群内讨论最多的 3–6 个话题，分别说明起因、主要观点与阶段性结论，并各附一句逐字原文作为依据。', enabled: true },
-    { key: 'threads', label: '讨论主线与共识', requirement: '提炼贯穿这段时间的主要讨论线索（3–6 条），说明每条主线的来龙去脉，指出群内达成的共识与仍有分歧的地方。', enabled: true },
-    { key: 'quotes', label: '金句墙', requirement: '摘录 8–15 句有观点、有温度或有趣的原话，标注发言人（只用群内显示名），每句附上为何值得记住的简短理由。', enabled: true },
-    { key: 'roles', label: '成员角色与互动', requirement: '根据发言内容概括活跃成员在群里的角色与表达风格，并说明各自依据，称呼只用群内显示名。', enabled: true },
-    { key: 'atmosphere', label: '氛围与情绪', requirement: '描述这段时间群内的整体氛围与情绪变化，指出高峰与低谷可能对应的事件，并引用原文佐证。', enabled: false },
-    { key: 'decisions', label: '待办与结论', requirement: '汇总群里明确达成的决定、约定或待办事项，逐条列出并提出人（群内显示名）；没有则写「材料中未见明确记录」。', enabled: false }
+    { key: 'highlights', label: '关键看点与来龙去脉', requirement: '挑出 2–4 个最值得回看的讨论或事件，说清起因、谁参与、进展或结论，以及为什么值得关注；每条至少引用 2 条不同成员的原文作依据，不只描述某一个人的发言。', enabled: true },
+    { key: 'voices', label: '不同成员的视角与贡献', requirement: '分析核心话题中 2–4 位成员各自提供的视角和贡献：谁提供信息、谁提出质疑、谁促成共识或行动；每人引 1 条原文，不能凭活跃度给人硬贴标签，发言少的人不要强行凑特点。', enabled: true },
+    { key: 'consensus', label: '共识、分歧与未决问题', requirement: '分开列出群内已形成的共识、真实存在的分歧、以及仍悬而未决的问题；每条引用不同成员原话，材料不足就明说，不强行制造对立或统一。', enabled: true },
+    { key: 'next-steps', label: '可执行的下一步', requirement: '把讨论转成 2–4 条有具体对象、动作和完成信号的下一步建议（不要空泛的“多交流”），说明依据哪条原文或哪项统计事实；材料不足的建议标为待确认。', enabled: true },
+    { key: 'atmosphere', label: '氛围与情绪走向', requirement: '描述这段时间的 2–3 次氛围升温/降温节点或整体情绪走向，说明之前聊什么、什么触发了变化、谁接住了话；只基于可见互动和原文，不推断现实心理状态。', enabled: false },
+    { key: 'timeline', label: '关键事件时间线', requirement: '按时间顺序梳理有明确时间或先后线索的关键事件，每条含时间、事件、至少 1 条原文证据；时间不确定时标「时间未明确」，不编造先后关系。', enabled: false }
   ];
   var SUMMARY_ITEMS = [
     { key: 'messages', label: '消息' },
@@ -235,14 +316,17 @@
   /* ------------------------------------------------------------------ *
    * 全局状态
    * ------------------------------------------------------------------ */
+  /* 产出规模：与宿主 normalizeSettings 的上下限保持一致（金句 3–10、主线 3–8）。 */
+  var GOLD_QUOTE_MIN = 3, GOLD_QUOTE_MAX = 10, GOLD_QUOTE_DEFAULT = 8;
+  var THREAD_MIN = 3, THREAD_MAX = 8, THREAD_DEFAULT = 6;
   function defaultSettings() {
     return {
       workspaceDir: '',
       weflowCliPath: '', weflowConfigPath: '', venvPythonPath: '', renderPythonPath: '',
-      preferGroupNick: true, selfLabel: '我', remarkOverrides: [],
+      preferGroupNick: true, selfLabel: '', remarkOverrides: [],
       provider: DEFAULT_MODEL.provider, model: DEFAULT_MODEL.model,
       concurrency: 5, batchSize: 60, profilesEnabled: true, groupEnabled: true,
-      quoteTarget: 18, threadTarget: 11, thinking: false,
+      quoteTarget: GOLD_QUOTE_DEFAULT, threadTarget: THREAD_DEFAULT, thinking: false,
       outputDir: '', outputHtml: true, outputPng: true,
       scanMojibake: true, scanCodeChars: true, scanNickCompliance: true
     };
@@ -250,10 +334,19 @@
   function blankEditor() {
     return {
       open: false, mode: 'new', id: null, saving: false, error: '', touched: false,
-      name: '', groupName: '', groupId: '', groupMode: 'list',
+      name: '', role: '', purpose: '', adviceFocus: '', description: '', templateId: '', templateName: '', groupName: '', groupId: '', groupMode: 'list',
       timeRange: 'last7d', lastNDays: '7', from: '', to: '', style: 'neutral',
       modules: [], outputHtml: true, outputPng: true, returnFocus: null, templateChoice: ''
     };
+  }
+  /* 新建预设（含从未声明输出的模板套用）继承设置页当前默认输出；
+   * 模板明确声明了 outputs 时则以模板为准。 */
+  function newPresetOutputs() {
+    var s = (state && state.settings) || {};
+    var html = s.outputHtml !== false;
+    var png = s.outputPng !== false;
+    if (!html && !png) html = true;
+    return { html: html, png: png };
   }
 
   var state = {
@@ -264,7 +357,7 @@
     settings: defaultSettings(), serverSettings: null, settingsDirty: false, saving: false, settingsStale: false,
     presets: [], runs: [], runStatus: null,
     /* 动态模板：来自 /api/templates，失败时回退到内置 QUICK_TEMPLATES。
-     * key 为模板 id（如 weekly/people/swot），保留 QUICK_TEMPLATES 兼容旧字段。 */
+     * key 为宿主模板 id（如 owner-vitality / moderator-order），旧字段 key/desc 仍由归一化层兼容。 */
     dynamicTemplates: null,
     deps: null, depsError: '', checkingDeps: false, configuring: false,
     models: { status: 'idle', list: [], error: '' },
@@ -281,7 +374,7 @@
   var viewerSeq = 0;
   /* 模板生成器：让 agent 分析文件/图片/网页后产出分析模块模板。 */
   function blankTplGen() {
-    return { open: false, busy: false, error: '', prompt: '', sources: [], modules: null, generatedName: '', urlDraft: '' };
+    return { open: false, busy: false, error: '', prompt: '', sources: [], modules: null, generatedName: '', description: '', role: '', purpose: '', adviceFocus: '', urlDraft: '' };
   }
   state.tplGen = blankTplGen();
   var sig = { header: '', conn: '', ws: '', home: '', settings: '', depsPage: '', depsSlot: '', qcSlot: '', modal: '', confirm: '', bootMode: '' };
@@ -369,7 +462,8 @@
     s.venvPythonPath = pickStr(raw.venvPythonPath, raw.weflowVenvPython, '');
     s.renderPythonPath = pickStr(raw.renderPythonPath, raw.renderPython, '');
     s.preferGroupNick = true; /* 始终开启，锁定 */
-    s.selfLabel = (pickStr(raw.selfLabel, null, '') || '').trim() || '我';
+    /* 空串 = 自动从微信数据推断本人昵称（宿主引擎会校验禁止实名/wxid）；不再强行写成「我」。 */
+    s.selfLabel = (pickStr(raw.selfLabel, null, '') || '').trim();
     var ov = Array.isArray(raw.remarkOverrides) ? raw.remarkOverrides : (Array.isArray(raw.overrides) ? raw.overrides : []);
     s.remarkOverrides = ov.filter(function (o) { return o && typeof o === 'object'; }).map(function (o) {
       return { from: str(o.from !== undefined ? o.from : o.remark), to: str(o.to !== undefined ? o.to : o.nickname) };
@@ -377,11 +471,11 @@
     s.provider = pickStr(raw.provider, null, '') || (raw.defaultModel && raw.defaultModel.provider) || DEFAULT_MODEL.provider;
     s.model = pickStr(raw.model, null, '') || (raw.defaultModel && raw.defaultModel.model) || DEFAULT_MODEL.model;
     s.concurrency = clampInt(pickNum(raw.concurrency, null), 1, 8, 5);
-    s.batchSize = clampInt(pickNum(raw.batchSize, null), 5, 1000, 60);
+    s.batchSize = clampInt(pickNum(raw.batchSize, null), 20, 1000, 60);
     s.profilesEnabled = pickBool(raw.profilesEnabled, pickBool(raw.perProfile, true));
     s.groupEnabled = pickBool(raw.groupEnabled, pickBool(raw.groupDeep, true));
-    s.quoteTarget = clampInt(pickNum(raw.quoteTarget, pickNum(raw.quotesTarget, null)), 1, 100, 18);
-    s.threadTarget = clampInt(pickNum(raw.threadTarget, pickNum(raw.threadsTarget, null)), 1, 50, 11);
+    s.quoteTarget = clampInt(pickNum(raw.quoteTarget, pickNum(raw.quotesTarget, null)), GOLD_QUOTE_MIN, GOLD_QUOTE_MAX, GOLD_QUOTE_DEFAULT);
+    s.threadTarget = clampInt(pickNum(raw.threadTarget, pickNum(raw.threadsTarget, null)), THREAD_MIN, THREAD_MAX, THREAD_DEFAULT);
     s.thinking = pickBool(raw.thinking, false);
     s.outputDir = pickStr(raw.outputDir, null, '');
     s.outputHtml = pickBool(raw.outputHtml, true);
@@ -442,12 +536,28 @@
     var outs = p.outputs && typeof p.outputs === 'object' ? p.outputs : {};
     var html = outs.html !== undefined ? !!outs.html : (p.outputHtml !== undefined ? !!p.outputHtml : true);
     var png = outs.png !== undefined ? !!outs.png : (p.outputPng !== undefined ? !!p.outputPng : true);
+    if (!html && !png) html = true;
+    var templateId = str(p.templateId);
+    var templateChoice = str(p.templateChoice) || (templateId === 'generated' ? 'generated' : (templateId ? 'builtin:' + templateId : ''));
     return {
       id: p.id !== undefined && p.id !== null ? String(p.id) : '',
       name: str(p.name) || '未命名预设',
+      role: str(p.role),
+      purpose: str(p.purpose),
+      adviceFocus: str(p.adviceFocus),
+      description: str(p.description),
+      templateId: templateId,
+      templateName: str(p.templateName),
+      templateChoice: templateChoice,
       group: { id: gid, name: gname },
       timeRange: mode,
-      lastNDays: clampInt(daysRaw, 1, 3650, 7),
+      lastNDays: (function () {
+        /* 固定窗口以 range 为准：旧数据里可能残留 lastNDays:7，避免 14 天模板被存成 7 天。 */
+        if (mode === 'last7d') return 7;
+        if (mode === 'last14d') return 14;
+        if (mode === 'last30d') return 30;
+        return clampInt(daysRaw, 1, 3650, 7);
+      })(),
       from: str(from), to: str(to),
       style: (function () {
         var raw = str(p.style);
@@ -768,6 +878,7 @@
   function rangeText(p) {
     switch (p.timeRange) {
       case 'last7d': return '最近 7 天';
+      case 'last14d': return '最近 14 天';
       case 'last30d': return '最近 30 天';
       case 'lastN': return '最近 ' + p.lastNDays + ' 天';
       case 'custom': return (p.from || '最早') + ' 至 ' + (p.to || '最新');
@@ -851,6 +962,20 @@
     var badges = '';
     if (p.outputs.html) badges += '<span class="fmt-badge fmt-html">HTML</span>';
     if (p.outputs.png) badges += '<span class="fmt-badge fmt-png">PNG</span>';
+    var sceneNote = str(p.description || '').trim();
+    var sceneHtml = sceneNote ? '<p class="pc-desc" title="' + attr('适用场景：' + sceneNote) + '"><span class="pc-desc-k">适用场景</span>' + esc(sceneNote) + '</p>' : '';
+    /* 预设卡展示真正会进入分析链路的读者角色、报告目的与来源模板；不再只显示名称和格式，方便核对设置是否一致。 */
+    var intent = '';
+    if (p.role || p.purpose || p.adviceFocus) {
+      intent += '<div class="pc-intent">';
+      if (p.role) intent += '<div class="pc-intent-row"><span class="pc-intent-k">读者</span><span class="pc-intent-v">' + esc(p.role) + '</span></div>';
+      if (p.purpose) intent += '<div class="pc-intent-row"><span class="pc-intent-k">目的</span><span class="pc-intent-v" title="' + attr(p.purpose) + '">' + esc(p.purpose) + '</span></div>';
+      if (p.adviceFocus) intent += '<div class="pc-intent-row"><span class="pc-intent-k">建议重点</span><span class="pc-intent-v" title="' + attr(p.adviceFocus) + '">' + esc(p.adviceFocus) + '</span></div>';
+      intent += '</div>';
+    }
+    var source = (p.templateId || p.templateName)
+      ? '<div class="pc-source">' + icon('sparkles') + '<span>来源模板 · ' + esc(p.templateName || p.templateId) + '</span></div>'
+      : '';
     var cta;
     if (isBusy) cta = '<span class="pc-cta is-busy"><span class="spinner spinner-sm"></span>正在启动…</span>';
     else if (hasActive) cta = '<span class="pc-cta is-running"><span class="live-dot"></span>生成中…</span>';
@@ -865,11 +990,14 @@
         '</div>' +
       '</div>' +
       '<h3 class="pc-name">' + esc(p.name) + '</h3>' +
+      sceneHtml +
+      intent +
       '<div class="pc-meta">' +
         '<span class="pc-meta-item">' + icon('calendar') + esc(rangeText(p)) + '</span>' +
-        '<span class="pc-meta-item">' + icon('layers') + (enabledCount ? enabledCount + ' 个分析字段' : '基础分析') + '</span>' +
+        '<span class="pc-meta-item">' + icon('layers') + (enabledCount ? enabledCount + ' 个分析专题' : '基础分析') + '</span>' +
       '</div>' +
-      '<div class="pc-chips">' + (chips || '<span class="pc-empty-mod">' + (enabledCount ? '未命名分析字段' : '未设置自定义字段，将使用基础分析') + '</span>') + '</div>' +
+      '<div class="pc-chips">' + (chips || '<span class="pc-empty-mod">' + (enabledCount ? '未命名分析专题' : '未设置自定义专题，将使用基础分析') + '</span>') + '</div>' +
+      source +
       '<div class="pc-foot">' +
         '<div class="fmt-badges">' + (badges || '<span class="fmt-badge fmt-none">未设格式</span>') + '</div>' +
         cta +
@@ -878,10 +1006,19 @@
   }
 
   /* 模板目录：优先使用服务端 /api/templates 下发的模板（与宿主 BUILTIN_TEMPLATES 同步），
-   * 失败或未加载时回退内置 QUICK_TEMPLATES。统一形状 {key, tpl:{name,desc,description,timeRange,modules,style}}。 */
+   * 失败或未加载时回退内置 QUICK_TEMPLATES。统一形状 {key, tpl:{name,desc,description,role,purpose,timeRange,modules,style}}；
+   * role/purpose 可缺省为空字符串（兼容旧版后端）。 */
   function getTemplates() {
     if (state.dynamicTemplates && state.dynamicTemplates.length) return state.dynamicTemplates;
-    return Object.keys(QUICK_TEMPLATES).map(function (k) { return { key: k, tpl: QUICK_TEMPLATES[k] }; });
+    return Object.keys(QUICK_TEMPLATES).map(function (k) {
+      var raw = QUICK_TEMPLATES[k];
+      var tpl = Object.assign({}, raw, {
+        modules: (raw.modules || []).map(function (m, i) {
+          return { key: m.key || (k + '-m' + (i + 1)), label: m.label, requirement: m.requirement, enabled: m.enabled !== false };
+        })
+      });
+      return { key: k, tpl: tpl };
+    });
   }
   function templateById(key) {
     var list = getTemplates();
@@ -898,10 +1035,13 @@
             name: str(t.name || t.title || t.id || t.key),
             desc: str(t.description || t.desc || ''),
             description: str(t.description || t.desc || ''),
+            role: str(t.role || t.audience || ''),
+            purpose: str(t.purpose || t.goal || ''),
+            adviceFocus: str(t.adviceFocus || t.advice || ''),
             timeRange: t.timeRange,
             style: t.style,
-            modules: t.modules.map(function (m) {
-              return { label: str(m.label || m.name), requirement: str(m.requirement || m.desc || ''), enabled: m.enabled !== false };
+            modules: t.modules.map(function (m, i) {
+              return { key: str(m.key || ((t.id || t.key) + '-m' + (i + 1))), label: str(m.label || m.name), requirement: str(m.requirement || m.desc || ''), enabled: m.enabled !== false };
             })
           }
         };
@@ -920,13 +1060,25 @@
     getTemplates().forEach(function (item) {
       var t = item.tpl;
       var modTitles = (t.modules || []).map(function (m) { return str(m.label || m.name); }).filter(Boolean).join(' · ');
+      var modCount = (t.modules || []).filter(function (m) { return str(m.label || m.name); }).length;
       var desc = str(t.desc || t.description || '');
-      tpls += '<button type="button" class="tpl-btn" data-action="quick-preset" data-kind="' + attr(item.key) + '"' +
-        (modTitles ? ' title="' + attr('包含分析字段：' + modTitles) + '"' : '') +
-        '><span class="tpl-ico">' + icon('sparkles') + '</span><span><b>' + esc(t.name || item.key) + '</b><small>' + esc(desc) + '</small>' +
-        (modTitles ? '<small class="tpl-mods">' + esc(modTitles) + '</small>' : '') + '</span></button>';
+      var role = str(t.role).trim();
+      var purpose = str(t.purpose).trim();
+      var modsLine = '';
+      if (modCount) {
+        var shownMods = (t.modules || []).map(function (m) { return str(m.label || m.name); }).filter(Boolean);
+        modsLine = '<span class="tpl-mods" title="' + attr('包含 ' + modCount + ' 个分析字段：' + modTitles) + '">' +
+          icon('layers') + '<span>' + esc(shownMods.slice(0, 3).join(' · ')) + (modCount > 3 ? ' 等 ' + modCount + ' 个字段' : '') + '</span></span>';
+      }
+      tpls += '<button type="button" class="tpl-btn" data-action="quick-preset" data-kind="' + attr(item.key) + '" title="' + attr('使用模板：' + (t.name || item.key)) + '">' +
+        '<span class="tpl-top"><span class="tpl-ico">' + icon('sparkles') + '</span><b>' + esc(t.name || item.key) + '</b><span class="tpl-cta">使用' + icon('arrowRight') + '</span></span>' +
+        (desc ? '<span class="tpl-desc">' + esc(desc) + '</span>' : '') +
+        (role ? '<span class="tpl-role" title="' + attr('适用角色：' + role) + '"><span class="tpl-k">适用角色</span><span class="tpl-v">' + esc(role) + '</span></span>' : '') +
+        (purpose ? '<span class="tpl-purpose" title="' + attr('报告目的：' + purpose) + '"><span class="tpl-k">报告目的</span><span class="tpl-v">' + esc(purpose) + '</span></span>' : '') +
+        modsLine +
+      '</button>';
     });
-    var tplRow = '<div class="tpl-row"><span class="tpl-label">或者从模板开始</span><div class="quick-templates">' + tpls + '</div></div>';
+    var tplRow = '<div class="tpl-row"><div class="tpl-row-head"><span class="tpl-label">或者从模板开始</span><span class="tpl-label-sub">每个模板都写明了适用角色与报告目的，点击即可套用并继续修改</span></div><div class="quick-templates">' + tpls + '</div></div>';
     var html = '<section class="presets-section" id="presets-section">' +
       '<div class="section-head">' +
         '<div><div class="section-kicker">PRESETS</div><h2 class="section-title">我的分析预设' + (presets.length ? '<span class="count-pill">' + presets.length + '</span>' : '') + '</h2><p class="section-sub">点击下方任意预设卡片，立即按它的群聊、时间范围和分析字段生成报告。</p></div>' +
@@ -1066,8 +1218,11 @@
         var checks = qcChecks(qc);
         var qok = qcIsOk(qc, checks);
         var failed = checks.filter(function (c) { return !c.ok; });
+        var skipped = checks.filter(function (c) { return c.skipped && c.ok; });
         if (qok) {
-          html += '<div class="qc-banner ok">' + icon('shieldCheck') + '<span><b>质检通过</b>：未发现乱码、代码残留或不合规称呼。</span></div>';
+          html += '<div class="qc-banner ok">' + icon('shieldCheck') + (skipped.length
+            ? '<span><b>其余质检通过</b>：已按你的设置跳过 ' + skipped.length + ' 项扫描（' + esc(skipped.map(function (c) { return str(c.label || c.key || '扫描'); }).join('、')) + '），跳过项不计入通过结论。</span>'
+            : '<span><b>质检通过</b>：未发现乱码、代码残留或不合规称呼。</span>') + '</div>';
         } else {
           var failLine = failed.slice(0, 3).map(function (c) {
             var lbl = str(c.label || c.key || '质检项');
@@ -1076,8 +1231,10 @@
           html += '<div class="qc-banner warn">' + icon('alertCircle') + '<div><b>质检提示</b>：发现 ' + (failed.length || checks.length) + ' 项需要留意。' + (failLine ? '<div class="qc-fail-lines">' + failLine + '</div>' : '') + '</div></div>';
         }
         if (checks.length) {
-          html += '<details class="qc-details"><summary>查看质检明细（' + checks.length + ' 项）</summary><ul class="qc-detail-list">' + checks.map(function (c) {
-            return '<li class="' + (c.ok ? 'ok' : 'fail') + '"><span class="qd-ico">' + icon(c.ok ? 'checkCircle' : 'alertCircle') + '</span><div><b>' + esc(str(c.label || c.key || '质检项')) + '</b>' + (c.detail ? '<span>' + esc(c.detail) + '</span>' : '') + '</div></li>';
+          html += '<details class="qc-details"><summary>查看质检明细（' + checks.length + ' 项' + (skipped.length ? '，' + skipped.length + ' 项已跳过' : '') + '）</summary><ul class="qc-detail-list">' + checks.map(function (c) {
+            var st = c.skipped ? 'skip' : (c.ok ? 'ok' : 'fail');
+            var si = c.skipped ? 'info' : (c.ok ? 'checkCircle' : 'alertCircle');
+            return '<li class="' + st + '"><span class="qd-ico">' + icon(si) + '</span><div><b>' + esc(str(c.label || c.key || '质检项')) + (c.skipped ? ' <em class="qd-tag">已跳过 · 未执行</em>' : '') + '</b>' + (c.detail ? '<span>' + esc(c.detail) + '</span>' : '') + '</div></li>';
           }).join('') + '</ul></details>';
         }
       }
@@ -1243,17 +1400,19 @@
     var checks = qcChecks(qc);
     var ok = qcIsOk(qc, checks);
     var failed = checks.filter(function (c) { return !c.ok; });
+    var skipped = checks.filter(function (c) { return c.skipped && c.ok; });
     var head = '<div class="qc-head"><div class="qc-verdict">' +
       '<span class="qc-verdict-ico">' + icon(ok ? 'shieldCheck' : 'alertCircle') + '</span>' +
-      '<div><b>' + (ok ? '质检通过' : '质检有 ' + (failed.length || checks.length) + ' 项提示') + '</b><small>' + esc((who || '') + (when ? ' · ' + when : '')) + '</small></div>' +
+      '<div><b>' + (ok ? ('质检通过' + (skipped.length ? ' · ' + skipped.length + ' 项按设置跳过' : '')) : '质检有 ' + (failed.length || checks.length) + ' 项提示') + '</b><small>' + esc((who || '') + (when ? ' · ' + when : '')) + '</small></div>' +
     '</div></div>';
     var list;
     if (checks.length) {
       list = '<ul class="qc-list">' + checks.map(function (c) {
-        return '<li class="qc-item ' + (c.ok ? 'is-ok' : 'is-fail') + '">' +
-          '<span class="qc-ico">' + icon(c.ok ? 'checkCircle' : 'alertCircle') + '</span>' +
+        var st = c.skipped ? 'is-ok is-skipped' : (c.ok ? 'is-ok' : 'is-fail');
+        return '<li class="qc-item ' + st + '">' +
+          '<span class="qc-ico">' + icon(c.skipped ? 'info' : (c.ok ? 'checkCircle' : 'alertCircle')) + '</span>' +
           '<div class="qc-body"><b>' + esc(str(c.label || c.key || '质检项')) + '</b>' + (c.detail ? '<span class="qc-detail">' + esc(c.detail) + '</span>' : '') + '</div>' +
-          '<span class="qc-badge">' + (c.ok ? '通过' : '需留意') + '</span>' +
+          '<span class="qc-badge' + (c.skipped ? ' is-skipped' : '') + '">' + (c.skipped ? '已跳过' : (c.ok ? '通过' : '需留意')) + '</span>' +
         '</li>';
       }).join('') + '</ul>';
     } else {
@@ -1489,9 +1648,9 @@
           toggleRowHTML('preferGroupNick', '优先使用群昵称', '群昵称优先于微信昵称，让报告里的称呼与群里看到的一致。为避免称呼混乱，此项始终开启、不可关闭。') +
         '</div>' +
         '<div class="field privacy-self">' +
-          '<label class="field-label" for="set-selfLabel">「本人」显示文案</label>' +
-          '<input id="set-selfLabel" class="input" type="text" data-setting="selfLabel" value="' + attr(s.selfLabel || '我') + '" placeholder="我" maxlength="12" autocomplete="off">' +
-          '<p class="field-hint">报告里用这个称呼代表你自己，默认「我」；留空保存时会自动恢复为「我」。</p>' +
+          '<label class="field-label" for="set-selfLabel">「本人」显示文案<span class="opt-tag">留空自动</span></label>' +
+          '<input id="set-selfLabel" class="input" type="text" data-setting="selfLabel" value="' + attr(s.selfLabel || '') + '" placeholder="留空：自动识别你的微信昵称" maxlength="12" autocomplete="off">' +
+          '<p class="field-hint">报告里表示「你自己」的称呼。留空时引擎会从聊天记录自动识别你的微信昵称（优先群昵称，其次微信昵称），不接受实名或 wxid；只有自动识别失败时才显示「我」。填写后按你填的文案展示。</p>' +
         '</div>' +
         '<div class="map-block">' +
           '<div class="map-title-row"><div><b class="map-title">备注名 → 合规昵称 映射（手动覆盖）</b><p class="field-hint">自动映射由数据层在工作区生成并保存；这里可以补充或修改额外的替换规则，优先于自动映射。</p></div></div>' +
@@ -1509,7 +1668,9 @@
         '<div id="models-slot">' + modelControlsHTML() + '</div>' +
         '<div class="form-grid num-grid">' +
           textFieldHTML('concurrency', '并发数', { type: 'number', num: true, min: 1, max: 8, step: 1, value: s.concurrency, hint: '同时向模型发起的请求数，1–8，默认 5。' }) +
-          textFieldHTML('batchSize', '每批消息数', { type: 'number', num: true, min: 5, max: 1000, step: 1, value: s.batchSize, hint: '每批送去分析的消息条数，5–1000，默认 60。' }) +
+        textFieldHTML('batchSize', '每批消息数', { type: 'number', num: true, min: 20, max: 1000, step: 1, value: s.batchSize, hint: '每批送去分析的消息条数，20–1000，默认 60；小于 20 会破坏上下文，不提供更小值。' }) +
+          textFieldHTML('quoteTarget', '金句目标条数', { type: 'number', num: true, min: GOLD_QUOTE_MIN, max: GOLD_QUOTE_MAX, step: 1, value: s.quoteTarget, hint: '希望报告提炼的金句条数，3–10，默认 8；宁缺毋滥，只摘录真正值得记住的原话。' }) +
+          textFieldHTML('threadTarget', '主线条数目标', { type: 'number', num: true, min: THREAD_MIN, max: THREAD_MAX, step: 1, value: s.threadTarget, hint: '希望报告梳理的讨论主线数，3–8，默认 6；只保留贯穿讨论的主要线索。' }) +
         '</div>' +
         '<div class="toggle-list analysis-toggles">' +
           toggleRowHTML('profilesEnabled', '逐人画像', '为每位活跃成员生成一张画像卡：一句话印象、角色、特质、表达风格、关注话题与代表原话。') +
@@ -1524,7 +1685,7 @@
       '<div class="panel-head"><span class="panel-ico">' + icon('doc') + '</span><div><h2 class="panel-title">输出</h2><p class="panel-desc">全局输出选项；每个预设也可以单独指定输出格式，至少保留一种。</p></div></div>' +
       '<div class="panel-body">' +
         '<div class="form-grid">' +
-          textFieldHTML('outputDir', '输出目录', { full: true, mono: true, optional: true, placeholder: '留空使用工作区内的默认输出目录', hint: '生成的 HTML 与 PNG 报告保存位置。可填绝对路径；留空使用默认位置。' }) +
+          textFieldHTML('outputDir', '输出目录', { full: true, mono: true, optional: true, placeholder: '留空使用工作区内的 reports 文件夹', hint: '生成的报告保存位置；可填绝对路径或相对工作区的子目录。更改只影响之后新建的任务，历史报告仍按各自原位置打开和删除。' }) +
           '<div class="field full"><label class="field-label">默认输出格式<span class="opt-tag">至少一种</span></label>' + outputChecksHTML(s) + '<p class="field-hint">取消全部勾选会被自动阻止，保证每份报告至少有一种可查看的格式。</p></div>' +
         '</div>' +
       '</div>' +
@@ -1655,7 +1816,57 @@
     return DEFAULT_MODULES.map(function (m) { return { key: m.key, label: m.label, requirement: m.requirement, enabled: m.enabled }; });
   }
   function blankPresetForNew() {
-    return { name: '', group: { id: '', name: '' }, timeRange: 'last7d', lastNDays: 7, from: '', to: '', style: 'neutral', modules: cloneDefaultModules(), outputs: { html: true, png: true } };
+    return { name: '', role: '', purpose: '', adviceFocus: '', description: '', templateId: '', templateName: '', templateChoice: '', group: { id: '', name: '' }, timeRange: 'last7d', lastNDays: 7, from: '', to: '', style: 'neutral', modules: cloneDefaultModules(), outputs: newPresetOutputs() };
+  }
+  /* 模板模块 → 编辑器模块：完整保留 key/label/requirement/enabled，避免丢失身份后宿主重建为 module-N。 */
+  function templateModulesForEditor(list, prefix) {
+    var seen = {};
+    return (Array.isArray(list) ? list : []).map(function (m, i) {
+      var base = str(m && m.key) || ((prefix || 'module') + '-m' + (i + 1));
+      var key = base;
+      if (seen[key]) key = base + '-' + (i + 1);
+      seen[key] = true;
+      return {
+        key: key,
+        label: str(m && m.label),
+        requirement: str(m && m.requirement),
+        enabled: !m || m.enabled !== false
+      };
+    });
+  }
+  function validStyleValue(v) {
+    return STYLE_OPTIONS.some(function (o) { return o.value === v; }) ? v : 'neutral';
+  }
+  /* 把模板（或已有预设）的「意图三要素 + 模块 + 时间/风格/输出」一次性写入编辑器。
+   * 切换模板时必须整体覆盖，不能与上一份模板的字段拼接，否则卡片意图与设置内容会错位。 */
+  function applyTemplateToEditor(ed, src, opts) {
+    opts = opts || {};
+    var tplKey = str(opts.templateId !== undefined ? opts.templateId : src.templateId);
+    var tplName = str(opts.templateName !== undefined ? opts.templateName : (src.templateName || src.name));
+    ed.templateId = tplKey;
+    ed.templateName = tplName;
+    ed.templateChoice = str(opts.choice);
+    ed.name = str(src.name);
+    ed.role = str(src.role);
+    ed.purpose = str(src.purpose);
+    ed.adviceFocus = str(src.adviceFocus);
+    ed.description = str(src.description !== undefined ? src.description : src.desc);
+    ed.style = validStyleValue(str(src.style));
+    ed.timeRange = MODE_ALIAS[src.timeRange] || 'last7d';
+    if (ed.timeRange === 'last7d') ed.lastNDays = '7';
+    else if (ed.timeRange === 'last14d') ed.lastNDays = '14';
+    else if (ed.timeRange === 'last30d') ed.lastNDays = '30';
+    else if (ed.timeRange === 'lastN') ed.lastNDays = String(clampInt(src.lastNDays, 1, 3650, 7));
+    ed.from = str(src.from);
+    ed.to = str(src.to);
+    var outs = src.outputs && typeof src.outputs === 'object' ? src.outputs : {};
+    var inherited = newPresetOutputs();
+    var oh = outs.html !== undefined ? !!outs.html : (src.outputHtml !== undefined ? !!src.outputHtml : inherited.html);
+    var op = outs.png !== undefined ? !!outs.png : (src.outputPng !== undefined ? !!src.outputPng : inherited.png);
+    if (!oh && !op) oh = true;
+    ed.outputHtml = oh; ed.outputPng = op;
+    ed.modules = templateModulesForEditor(src.modules, tplKey || 'module');
+    ed.touched = true; ed.error = '';
   }
   function groupLabel(g) {
     var s = g.name || g.id || '未命名群聊';
@@ -1698,6 +1909,13 @@
     ed.mode = isEdit ? 'edit' : (mode === 'duplicate' ? 'duplicate' : 'new');
     ed.id = isEdit ? String(p.id) : null;
     ed.name = mode === 'duplicate' ? (str(p.name) + ' · 副本') : str(p.name);
+    ed.role = str(p.role);
+    ed.purpose = str(p.purpose);
+    ed.adviceFocus = str(p.adviceFocus);
+    ed.description = str(p.description);
+    ed.templateId = str(p.templateId);
+    ed.templateName = str(p.templateName);
+    ed.templateChoice = p.templateChoice ? String(p.templateChoice) : (ed.templateId === 'generated' ? 'generated' : (ed.templateId ? 'builtin:' + ed.templateId : ''));
     ed.groupName = str(p.group && p.group.name);
     ed.groupId = str(p.group && p.group.id);
     ed.timeRange = MODE_ALIAS[p.timeRange] || 'all';
@@ -1708,11 +1926,8 @@
     if (!mods.length && (ed.mode === 'new') && !p._fromTemplate) {
       ed.modules = [{ label: '', requirement: '', enabled: true }];
     } else {
-      ed.modules = mods.map(function (m) {
-        var o = { label: str(m.label), requirement: str(m.requirement), enabled: m.enabled !== false };
-        if (ed.mode === 'edit' && m.key) o.key = String(m.key);
-        return o;
-      });
+      /* 新建、复制、编辑都保留模块 key；只有真正从零手写、旧数据缺失 key 时才补稳定编号。 */
+      ed.modules = templateModulesForEditor(mods, ed.templateId || 'module');
       if (!ed.modules.length && ed.mode !== 'edit') ed.modules = [{ label: '', requirement: '', enabled: true }];
     }
     var outs = p.outputs && typeof p.outputs === 'object' ? p.outputs : {};
@@ -1747,10 +1962,7 @@
     var t = templateById(kind);
     if (!t) return;
     var p = blankPresetForNew();
-    p.name = t.name;
-    p.timeRange = t.timeRange || 'last7d';
-    if (t.style) p.style = t.style;
-    p.modules = (t.modules || []).map(function (m) { return { label: m.label, requirement: m.requirement, enabled: m.enabled !== false }; });
+    applyTemplateToEditor(p, t, { templateId: kind, templateName: t.name, choice: 'builtin:' + kind });
     p._fromTemplate = true;
     openEditor(p, 'new');
   }
@@ -1767,6 +1979,11 @@
       var p = state.presets[i];
       choices.push({ value: 'preset:' + p.id, label: '我的预设 · ' + (str(p.name) || '未命名预设') });
     }
+    var cur = state.editor.templateChoice || '';
+    if (cur && !choices.some(function (c) { return c.value === cur; })) {
+      var fallbackName = state.editor.templateName || state.editor.templateId || '自定义模板';
+      choices.push({ value: cur, label: (cur === 'generated' ? 'AI 生成模板 · ' : '来源模板 · ') + fallbackName });
+    }
     return choices.map(function (c) {
       return '<option value="' + attr(c.value) + '"' + (state.editor.templateChoice === c.value ? ' selected' : '') + '>' + esc(c.label) + '</option>';
     }).join('');
@@ -1776,25 +1993,39 @@
     var ed = state.editor;
     if (!ed || !ed.open || ed.mode === 'edit') return;
     ed.templateChoice = value || '';
-    if (!value) return;
+    if (!value) {
+      /* 明确选择「不使用模板」：整体回到空白名称/角色/目的/风格 + 新版默认专题，避免残留上一份模板。 */
+      ed.name = ''; ed.role = ''; ed.purpose = ''; ed.adviceFocus = ''; ed.description = '';
+      ed.templateId = ''; ed.templateName = '';
+      ed.timeRange = 'last7d'; ed.lastNDays = '7'; ed.from = ''; ed.to = '';
+      ed.style = 'neutral';
+      var noTplOut = newPresetOutputs();
+      ed.outputHtml = noTplOut.html; ed.outputPng = noTplOut.png;
+      ed.modules = cloneDefaultModules();
+      ed.touched = true; ed.error = '';
+      renderModal(true);
+      toast('已切换为空白预设（保留默认专题结构，可自由修改）。', 'info');
+      return;
+    }
     var src = null;
+    var opts = { choice: value };
     if (value.indexOf('builtin:') === 0) {
-      var t = templateById(value.slice(8));
-      if (t) src = { name: t.name, timeRange: t.timeRange, style: t.style, modules: t.modules };
+      var key = value.slice(8);
+      var t = templateById(key);
+      if (t) { src = t; opts.templateId = key; opts.templateName = t.name; }
     } else if (value.indexOf('preset:') === 0) {
-      src = findPreset(value.slice(7));
+      var p = findPreset(value.slice(7));
+      if (p) {
+        src = p;
+        opts.templateId = p.templateId || '';
+        opts.templateName = p.templateName || p.name || '';
+      }
     }
     if (!src) return;
-    var mods = Array.isArray(src.modules) ? src.modules : [];
-    ed.modules = mods.length
-      ? mods.map(function (m) { return { label: str(m.label), requirement: str(m.requirement), enabled: m.enabled !== false }; })
-      : cloneDefaultModules();
-    if (src.timeRange) ed.timeRange = MODE_ALIAS[src.timeRange] || ed.timeRange;
-    if (src.style) ed.style = src.style;
-    ed.name = ed.name || str(src.name);
-    ed.touched = true;
+    applyTemplateToEditor(ed, src, opts);
+    if (!ed.modules.length) ed.modules = cloneDefaultModules();
     renderModal(true);
-    toast('已套用模板，可继续修改后保存。', 'ok');
+    toast('已套用模板：名称、适用角色、报告目的、风格、时间范围全部分析专题已同步，可继续修改后保存。', 'ok', 5000);
   }
 
   function requestCloseEditor() {
@@ -1826,7 +2057,7 @@
     var ed = state.editor;
     var mods = ed.modules || [];
     if (!mods.length) {
-      return '<div class="mod-empty">' + icon('layers') + '<span>还没有分析模块。添加字段（例如「本周热议话题」「成员画像」），报告会为每个启用的字段单独成章；不添加则只生成基础分析。</span></div>';
+      return '<div class="mod-empty">' + icon('layers') + '<span>还没有分析专题。添加一个专题（例如「共识与分歧」「可执行的下一步」），每个启用的专题会生成带原文依据的发现；不添加则只生成基础数据报告。</span></div>';
     }
     return mods.map(function (m, i) {
       var enabled = m.enabled !== false;
@@ -1834,16 +2065,16 @@
       return '<div class="mod-row' + (enabled ? '' : ' is-off') + '" data-mod-idx="' + i + '">' +
         '<div class="mod-top">' +
           '<span class="mod-idx" aria-hidden="true">' + pad2(i + 1) + '</span>' +
-          '<input class="input mod-label" type="text" data-mod="label" value="' + attr(m.label || '') + '" placeholder="字段名称，例如：本周热议话题" maxlength="40" autocomplete="off" aria-label="第 ' + (i + 1) + ' 个分析字段的名称">' +
+          '<input class="input mod-label" type="text" data-mod="label" value="' + attr(m.label || '') + '" placeholder="专题名称，例如：可执行的下一步" maxlength="40" autocomplete="off" aria-label="第 ' + (i + 1) + ' 个分析专题的名称">' +
           '<div class="mod-ops">' +
-            '<button type="button" class="icon-btn" data-action="move-module" data-idx="' + i + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="上移" aria-label="上移第 ' + (i + 1) + ' 个分析字段">' + icon('arrowUp') + '</button>' +
-            '<button type="button" class="icon-btn" data-action="move-module" data-idx="' + i + '" data-dir="1"' + (last ? ' disabled' : '') + ' title="下移" aria-label="下移第 ' + (i + 1) + ' 个分析字段">' + icon('arrowDown') + '</button>' +
-            '<button type="button" class="icon-btn icon-btn-danger" data-action="del-module" data-idx="' + i + '" title="删除该分析字段" aria-label="删除第 ' + (i + 1) + ' 个分析字段">' + icon('trash') + '</button>' +
+            '<button type="button" class="icon-btn" data-action="move-module" data-idx="' + i + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="上移" aria-label="上移第 ' + (i + 1) + ' 个分析专题">' + icon('arrowUp') + '</button>' +
+            '<button type="button" class="icon-btn" data-action="move-module" data-idx="' + i + '" data-dir="1"' + (last ? ' disabled' : '') + ' title="下移" aria-label="下移第 ' + (i + 1) + ' 个分析专题">' + icon('arrowDown') + '</button>' +
+            '<button type="button" class="icon-btn icon-btn-danger" data-action="del-module" data-idx="' + i + '" title="删除该分析专题" aria-label="删除第 ' + (i + 1) + ' 个分析专题">' + icon('trash') + '</button>' +
           '</div>' +
         '</div>' +
-        '<textarea class="textarea mod-req" data-mod="requirement" rows="2" placeholder="分析要求：希望关注什么、从哪些角度分析、输出成什么形式…" aria-label="第 ' + (i + 1) + ' 个分析字段的要求">' + esc(m.requirement || '') + '</textarea>' +
+        '<textarea class="textarea mod-req" data-mod="requirement" rows="2" placeholder="专题要求：要回答的问题、必须引用的证据、可执行的输出…" aria-label="第 ' + (i + 1) + ' 个分析专题的要求">' + esc(m.requirement || '') + '</textarea>' +
         '<div class="mod-bottom">' +
-          '<button type="button" class="switch' + (enabled ? ' is-on' : '') + '" role="switch" aria-checked="' + (enabled ? 'true' : 'false') + '" data-action="toggle-module" data-idx="' + i + '" aria-label="启用第 ' + (i + 1) + ' 个分析字段"><span class="switch-track"><span class="switch-thumb"></span></span><span class="switch-label">' + (enabled ? '启用' : '停用') + '</span></button>' +
+          '<button type="button" class="switch' + (enabled ? ' is-on' : '') + '" role="switch" aria-checked="' + (enabled ? 'true' : 'false') + '" data-action="toggle-module" data-idx="' + i + '" aria-label="启用第 ' + (i + 1) + ' 个分析专题"><span class="switch-track"><span class="switch-thumb"></span></span><span class="switch-label">' + (enabled ? '启用' : '停用') + '</span></button>' +
           '<span class="mod-key">' + (m.key ? 'key：' + esc(m.key) : '') + '</span>' +
         '</div>' +
       '</div>';
@@ -1873,6 +2104,7 @@
     var tips = {
       all: '分析全部可见的历史记录，数据量较大时生成时间会更长。',
       last7d: '从今天往前 7 天（含今天），适合做一份轻量的群聊周报。',
+      last14d: '从今天往前 14 天（含今天），适合做一份双周复盘。',
       last30d: '从今天往前 30 天（含今天），适合做一次月度回顾。'
     };
     return '<p class="time-tip">' + icon('info') + '<span>' + (tips[ed.timeRange] || '') + '</span></p>';
@@ -1947,6 +2179,9 @@
     var styleOpts = STYLE_OPTIONS.map(function (o) {
       return '<option value="' + o.value + '"' + (ed.style === o.value ? ' selected' : '') + '>' + o.label + '</option>';
     }).join('');
+    var sourceNote = ed.templateId || ed.templateName
+      ? '<div class="inline-hint"><span>' + icon('sparkles') + ' 来源模板：' + esc(ed.templateName || ed.templateId) + (ed.templateId ? '（' + esc(ed.templateId) + '）' : '') + '。以下角色、目的、风格和专题均已按模板带入，保存时会随预设一起记录。</span></div>'
+      : '';
     return '<div class="modal-backdrop" data-action="editor-backdrop">' +
       '<div class="modal editor-modal" role="dialog" aria-modal="true" aria-labelledby="ed-title">' +
         '<div class="modal-head">' +
@@ -1957,10 +2192,15 @@
           '<section class="ed-sec">' +
             '<div class="ed-sec-head"><span class="ed-sec-no">01</span><h3>基本信息</h3></div>' +
             '<div class="field"><label class="field-label" for="ed-name">预设名称</label><input id="ed-name" class="input" type="text" data-ef="name" value="' + attr(ed.name) + '" placeholder="例如：群聊周报 · 最近 7 天" maxlength="60" autocomplete="off"><p class="field-hint">起一个一眼能认出的名字，它会显示在预设卡片和任务列表中。</p></div>' +
+            '<div class="field"><label class="field-label" for="ed-role">读者角色<span class="opt-tag">可选</span></label><input id="ed-role" class="input" type="text" data-ef="role" value="' + attr(ed.role) + '" placeholder="例如：群主 / 社群运营" maxlength="80" autocomplete="off"><p class="field-hint">这份报告写给谁看？读者是群主、管理员还是新成员，会直接影响分析的取舍与建议口径。</p></div>' +
+            '<div class="field"><label class="field-label" for="ed-purpose">报告目的<span class="opt-tag">可选</span></label><textarea id="ed-purpose" class="textarea" data-ef="purpose" rows="2" placeholder="例如：找出下周能提高群活跃的时段、话题与可带动的人。" maxlength="500">' + esc(ed.purpose) + '</textarea><p class="field-hint">这份报告要帮你解决什么？说清目的，分析会据此决定重点看什么、给出什么行动建议。</p></div>' +
+            '<div class="field"><label class="field-label" for="ed-advice-focus">专业建议重点<span class="opt-tag">可选</span></label><textarea id="ed-advice-focus" class="textarea" data-ef="adviceFocus" rows="2" placeholder="例如：针对活跃时段与冷场窗口，给出群主可照做的提活动作、话术和效果检查点。" maxlength="600">' + esc(ed.adviceFocus || '') + '</textarea><p class="field-hint">报告末尾的专业建议要帮读者解决什么？写清应针对哪些真实现象、给谁、给什么可执行动作与验收标准；留空时分析会依据报告目的自行提炼。</p></div>' +
+          '<div class="field"><label class="field-label" for="ed-description">适用场景说明<span class="opt-tag">可选</span></label><textarea id="ed-description" class="textarea" data-ef="description" rows="2" placeholder="这份模板适合谁、在什么情况下使用，以及读者该怎样用它。" maxlength="600">' + esc(ed.description || '') + '</textarea><p class="field-hint">这段文字会展示在预设卡片上，帮助你分辨各模板的适用场景，不替代分析指令；真正约束分析取舍并出现在报告头部的是上方「读者角色」与「报告目的」。</p></div>' +
             '<div class="field"><label class="field-label" for="ed-style">分析风格</label><select id="ed-style" class="select" data-ef="style">' + styleOpts + '</select><p class="field-hint">决定分析的语气与取向；只改变表达方式，不影响报告结构。默认中立客观。</p></div>' +
             (ed.mode !== 'edit'
               ? '<div class="field"><label class="field-label" for="ed-template">从模板创建</label><select id="ed-template" class="select" data-template-choice>' + templateChoicesHTML() + '</select><p class="field-hint">一键套用内置模板或已有预设的分析模块与口径，之后仍可自由修改。</p></div>'
               : '') +
+            sourceNote +
             '<div id="ed-group-slot">' + editorGroupSlotHTML() + '</div>' +
           '</section>' +
           '<section class="ed-sec">' +
@@ -1969,9 +2209,9 @@
             '<div id="ed-time-extra">' + timeExtraHTML() + '</div>' +
           '</section>' +
           '<section class="ed-sec">' +
-            '<div class="ed-sec-head"><span class="ed-sec-no">03</span><h3>分析模块</h3><span class="sec-hint">勾选启用的字段会在报告中单独成章</span></div>' +
+            '<div class="ed-sec-head"><span class="ed-sec-no">03</span><h3>分析专题</h3><span class="sec-hint">启用的专题各成一章；每条发现都须附可回查原文，材料不足时如实留空</span></div>' +
             '<div id="ed-modules" class="mod-list">' + editorModulesHTML() + '</div>' +
-            '<button type="button" class="btn btn-soft btn-block add-mod" data-action="add-module">' + icon('plus') + '添加分析模块</button>' +
+            '<button type="button" class="btn btn-soft btn-block add-mod" data-action="add-module">' + icon('plus') + '添加分析专题</button>' +
           '</section>' +
           '<section class="ed-sec ed-sec-last">' +
             '<div class="ed-sec-head"><span class="ed-sec-no">04</span><h3>输出格式</h3><span class="sec-hint">至少选择一种</span></div>' +
@@ -2039,7 +2279,7 @@
   function addModule() {
     var ed = state.editor;
     if (!ed.open || ed.saving) return;
-    ed.modules.push({ label: '', requirement: '', enabled: true });
+    ed.modules.push({ key: 'custom-' + Date.now().toString(36) + '-' + (ed.modules.length + 1), label: '', requirement: '', enabled: true });
     ed.touched = true; clearEditorError();
     renderModulesBlock();
     var idx = ed.modules.length - 1;
@@ -2108,10 +2348,10 @@
       var label = str(m.label).trim(), req = str(m.requirement).trim();
       var enabled = m.enabled !== false;
       if (!label && !req) continue;
-      if (!label) return '分析模块 ' + (i + 1) + '：请填写字段名称。';
-      if (enabled && !req) return '分析模块 ' + (i + 1) + '（' + label + '）已启用，请填写分析要求，或将其停用。';
+      if (!label) return '分析专题 ' + (i + 1) + '：请填写专题名称。';
+      if (enabled && !req) return '分析专题 ' + (i + 1) + '（' + label + '）已启用，请填写分析要求，或将其停用。';
       var k = label.toLowerCase();
-      if (seen[k]) return '分析模块名称「' + label + '」重复了，请修改后再保存。';
+      if (seen[k]) return '分析专题名称「' + label + '」重复了，请修改后再保存。';
       seen[k] = true;
     }
     if (!ed.outputHtml && !ed.outputPng) return '请至少选择一种输出格式（HTML 或 PNG）。';
@@ -2130,6 +2370,13 @@
     var gName = str(ed.groupName).trim(), gId = str(ed.groupId).trim();
     var payload = {
       name: str(ed.name).trim(),
+      role: str(ed.role).trim(),
+      purpose: str(ed.purpose).trim(),
+      adviceFocus: str(ed.adviceFocus).trim(),
+      description: str(ed.description).trim(),
+      templateId: str(ed.templateId).trim(),
+      templateName: str(ed.templateName).trim(),
+      templateChoice: str(ed.templateChoice).trim(),
       group: { id: gId, name: gName || gId },
       timeRange: ed.timeRange,
       style: STYLE_OPTIONS.some(function (o) { return o.value === ed.style; }) ? ed.style : 'neutral',
@@ -2137,7 +2384,10 @@
       outputs: { html: !!ed.outputHtml, png: !!ed.outputPng }
     };
     if (ed.mode === 'edit' && ed.id) payload.id = ed.id;
-    if (ed.timeRange === 'lastN') payload.lastNDays = parseInt(String(ed.lastNDays).trim(), 10);
+    if (ed.timeRange === 'last7d') payload.lastNDays = 7;
+    else if (ed.timeRange === 'last14d') payload.lastNDays = 14;
+    else if (ed.timeRange === 'last30d') payload.lastNDays = 30;
+    else if (ed.timeRange === 'lastN') payload.lastNDays = parseInt(String(ed.lastNDays).trim(), 10);
     if (ed.timeRange === 'custom') { payload.from = ed.from; payload.to = ed.to; }
     return payload;
   }
@@ -2175,7 +2425,7 @@
    * 模板生成器（让 agent 解析文件/图片/网页生成分析模块模板）
    * ------------------------------------------------------------------ */
   function templateGenHTML() {
-    var g = state.tplGen || { sources: [], prompt: '', busy: false, error: '', modules: null, generatedName: '' };
+    var g = state.tplGen || { sources: [], prompt: '', busy: false, error: '', modules: null, generatedName: '', description: '', role: '', purpose: '', adviceFocus: '' };
     var srcRows = (g.sources || []).map(function (s, i) {
       return '<div class="tpl-src-row"><span class="tpl-src-ico">' + icon(s.kind === 'image' ? 'image' : (s.kind === 'url' ? 'external' : 'fileText')) + '</span>' +
         '<span class="tpl-src-name" title="' + attr(s.name || s.text || '') + '">' + esc(s.name || s.text || '来源 ' + (i + 1)) + '</span>' +
@@ -2186,7 +2436,13 @@
       var chips = g.modules.map(function (m) {
         return '<div class="gen-mod"><b>' + esc(m.label) + '</b><span>' + esc(m.requirement) + '</span></div>';
       }).join('');
-      resultHtml = '<div class="gen-result"><div class="gen-result-head">' + icon('checkCircle') + '<div><b>' + esc(g.generatedName || '生成模板') + '</b><small>已生成 ' + g.modules.length + ' 个分析模块</small></div></div>' +
+      var brief = '';
+      if (g.description) brief += '<p class="gen-desc">' + esc(g.description) + '</p>';
+      if (g.role) brief += '<div class="gen-kv"><span class="gen-k">适用角色</span><b title="' + attr(g.role) + '">' + esc(g.role) + '</b></div>';
+      if (g.purpose) brief += '<div class="gen-kv"><span class="gen-k">报告目的</span><b title="' + attr(g.purpose) + '">' + esc(g.purpose) + '</b></div>';
+      if (g.adviceFocus) brief += '<div class="gen-kv"><span class="gen-k">建议重点</span><b title="' + attr(g.adviceFocus) + '">' + esc(g.adviceFocus) + '</b></div>';
+      resultHtml = '<div class="gen-result"><div class="gen-result-head">' + icon('checkCircle') + '<div><b>' + esc(g.generatedName || '生成模板') + '</b><small>已生成 ' + g.modules.length + ' 个分析专题 · 角色与目的将随预设保存</small></div></div>' +
+        (brief ? '<div class="gen-brief">' + brief + '</div>' : '') +
         '<div class="gen-mod-list">' + chips + '</div>' +
         '<div class="gen-foot"><button type="button" class="btn btn-primary" data-action="tpl-apply-generated">' + icon('plus') + '用这个模板新建预设</button></div></div>';
     }
@@ -2195,7 +2451,7 @@
         '<div class="modal-head"><div class="modal-head-text"><div class="modal-kicker">ANALYZE &amp; GENERATE</div><h2 class="modal-title">生成分析模板</h2></div>' +
           '<button type="button" class="icon-btn modal-close" data-action="tplgen-close" aria-label="关闭">' + icon('x') + '</button></div>' +
         '<div class="modal-body">' +
-          '<p class="tpl-intro">添加已有的报告文件、图片或网页链接，让 agent 解析它们的结构，生成一套可直接使用的分析模块模板。</p>' +
+          '<p class="tpl-intro">添加已有的报告文件、图片或网页链接，让 agent 解析它们的结构，生成一套可直接使用的分析模块模板；结果同时会补全适用角色与报告目的。</p>' +
           '<div class="tpl-add-row">' +
             '<button type="button" class="btn btn-soft btn-sm" data-action="tpl-pick-file">' + icon('fileText') + '添加文件</button>' +
             '<button type="button" class="btn btn-soft btn-sm" data-action="tpl-pick-image">' + icon('image') + '添加图片</button>' +
@@ -2267,8 +2523,10 @@
         renderTplGen(true);
       };
       reader.onerror = function () { toast('读取文件失败：' + f.name, 'error'); };
-      if (kind === 'image') reader.readAsDataURL(f);
-      else reader.readAsText(f);
+      /* 宿主 readTemplateSource 只接受 data:<mime>;base64,… 的 data URL（文本文件也一样）。
+       * 之前文本类文件用 readAsText 传裸字符串，会被宿主判为“缺少可解析的数据”，
+       * 导致 .txt/.md/.json/.html/.csv/.log 文件实际上没有进入解析。所有来源统一走 data URL。 */
+      reader.readAsDataURL(f);
     });
   }
   async function submitGenerateTemplate() {
@@ -2276,14 +2534,19 @@
     if (!g || g.busy) return;
     var prompt = byId('tpl-prompt');
     if (prompt) g.prompt = prompt.value;
-    g.busy = true; g.error = '';
+    g.busy = true; g.error = ''; g.modules = null; g.generatedName = ''; g.description = ''; g.role = ''; g.purpose = ''; g.adviceFocus = '';
     renderTplGen(true);
     try {
       var resp = await apiPost('/templates/generate', { sources: g.sources, prompt: g.prompt || '' });
-      g.modules = (resp.modules || []).map(function (m) { return { label: m.label, requirement: m.requirement, enabled: m.enabled !== false }; });
+      g.modules = templateModulesForEditor(resp.modules, 'gen');
+      if (!g.modules.some(function (m) { return m.enabled !== false; })) g.modules.forEach(function (m) { m.enabled = true; });
       g.generatedName = resp.name || '生成模板';
+      g.description = str(resp.description || '').trim();
+      g.role = str(resp.role || '').trim();
+      g.purpose = str(resp.purpose || '').trim();
+      g.adviceFocus = str(resp.adviceFocus || '').trim();
       if (!g.modules.length) throw new Error('未生成任何模块，请补充材料或说明。');
-      toast('已生成 ' + g.modules.length + ' 个分析模块' + (resp.warning ? ' · ' + resp.warning : ''), 'ok', resp.warning ? 6000 : undefined);
+      toast('已生成 ' + g.modules.length + ' 个分析专题' + (resp.warning ? ' · ' + resp.warning : ''), 'ok', resp.warning ? 6000 : undefined);
     } catch (e) {
       g.error = errText(e) || '生成失败，请稍后重试。';
     } finally {
@@ -2296,7 +2559,14 @@
     if (!g || !g.modules || !g.modules.length) { toast('请先解析生成模板。', 'info'); return; }
     var p = blankPresetForNew();
     p.name = g.generatedName || '生成模板';
-    p.modules = g.modules.map(function (m) { return { label: m.label, requirement: m.requirement, enabled: m.enabled !== false }; });
+    p.role = str(g.role || '').trim();
+    p.purpose = str(g.purpose || '').trim();
+    p.adviceFocus = str(g.adviceFocus || '').trim();
+    p.description = str(g.description || '').trim();
+    p.templateId = 'generated';
+    p.templateName = p.name;
+    p.templateChoice = 'generated';
+    p.modules = templateModulesForEditor(g.modules, 'gen');
     closeTplGen();
     openEditor(p, 'new');
   }
@@ -2567,7 +2837,7 @@
     if (el.type === 'number') {
       if (el.value === '') {
         if (isBlur) {
-          var defs = { concurrency: 5, batchSize: 60, quoteTarget: 18, threadTarget: 11 };
+          var defs = { concurrency: 5, batchSize: 60, quoteTarget: GOLD_QUOTE_DEFAULT, threadTarget: THREAD_DEFAULT };
           var dv = defs[key] !== undefined ? defs[key] : 1;
           el.value = String(dv);
           state.settings[key] = dv;
@@ -2658,8 +2928,8 @@
   function validateSettingsDraft() {
     var s = state.settings;
     var nums = [
-      ['concurrency', '并发数', 1, 8], ['batchSize', '每批消息数', 5, 1000],
-      ['quoteTarget', '金句目标条数', 1, 100], ['threadTarget', '主线条数目标', 1, 50]
+      ['concurrency', '并发数', 1, 8], ['batchSize', '每批消息数', 20, 1000],
+      ['quoteTarget', '金句目标条数', GOLD_QUOTE_MIN, GOLD_QUOTE_MAX], ['threadTarget', '主线条数目标', THREAD_MIN, THREAD_MAX]
     ];
     for (var i = 0; i < nums.length; i++) {
       var key = nums[i][0], label = nums[i][1], min = nums[i][2], max = nums[i][3];
@@ -2688,16 +2958,17 @@
       venvPythonPath: str(s.venvPythonPath).trim(),
       renderPythonPath: str(s.renderPythonPath).trim(),
       preferGroupNick: true,
-      selfLabel: str(s.selfLabel).trim() || '我',
+      /* 留空原样传空串，由宿主/引擎自动推断本人昵称；不再回落为硬编码「我」。 */
+      selfLabel: str(s.selfLabel).trim(),
       remarkOverrides: ov,
       provider: str(s.provider) || DEFAULT_MODEL.provider,
       model: str(s.model) || DEFAULT_MODEL.model,
       concurrency: clampInt(s.concurrency, 1, 8, 5),
-      batchSize: clampInt(s.batchSize, 5, 1000, 60),
+      batchSize: clampInt(s.batchSize, 20, 1000, 60),
       profilesEnabled: s.profilesEnabled !== false,
       groupEnabled: s.groupEnabled !== false,
-      quoteTarget: clampInt(s.quoteTarget, 1, 100, 18),
-      threadTarget: clampInt(s.threadTarget, 1, 50, 11),
+      quoteTarget: clampInt(s.quoteTarget, GOLD_QUOTE_MIN, GOLD_QUOTE_MAX, GOLD_QUOTE_DEFAULT),
+      threadTarget: clampInt(s.threadTarget, THREAD_MIN, THREAD_MAX, THREAD_DEFAULT),
       thinking: !!s.thinking,
       outputDir: str(s.outputDir).trim(),
       outputHtml: s.outputHtml !== false,
@@ -3143,7 +3414,7 @@
       var ed = state.editor;
       if (!ed.open) return;
       var f = el.getAttribute('data-ef');
-      if (f === 'name' || f === 'style' || f === 'from' || f === 'to' || f === 'lastNDays' || f === 'groupName' || f === 'groupId') {
+      if (f === 'name' || f === 'role' || f === 'purpose' || f === 'adviceFocus' || f === 'description' || f === 'style' || f === 'from' || f === 'to' || f === 'lastNDays' || f === 'groupName' || f === 'groupId') {
         ed[f] = el.value; ed.touched = true; clearEditorError();
       }
       return;
@@ -3222,7 +3493,7 @@
         var ed = state.editor;
         if (!ed.open) return;
         var f = el.getAttribute('data-ef');
-        if (f === 'name' || f === 'style' || f === 'from' || f === 'to' || f === 'lastNDays' || f === 'groupName' || f === 'groupId') {
+        if (f === 'name' || f === 'role' || f === 'purpose' || f === 'adviceFocus' || f === 'description' || f === 'style' || f === 'from' || f === 'to' || f === 'lastNDays' || f === 'groupName' || f === 'groupId') {
           ed[f] = el.value; ed.touched = true; clearEditorError();
         }
       }

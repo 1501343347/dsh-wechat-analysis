@@ -253,116 +253,228 @@ const MIME = {
 };
 
 /**
- * 分析模块默认结构。参照既有报告（逐人画像 + 群级深读 + 主线/金句 + 成员角色）
- * 与内置快捷模板整理，新建预设时预置这些字段，用户无需从零填写。
- * key 稳定，requirement 是可直接运行的具体分析要求。
+ * 分析模块默认结构：新建空预设时预置通用高质量字段，用户不必从零填写。
+ * 与内置模板一样，每条要求都围绕“可行动的目的 + 原文证据 + 不编造”，
+ * 是参考结构而不是强制填满的清单。
  */
 const DEFAULT_MODULES = [
   {
-    key: 'topics',
-    label: '热议话题',
-    requirement: '梳理这段时间内群内讨论最多的 3–6 个话题，分别说明起因、主要观点与阶段性结论，并各附一句逐字原文作为依据。',
+    key: 'highlights',
+    label: '关键看点与来龙去脉',
+    requirement: '挑出 2–4 个最值得回看的讨论或事件，说清起因、谁参与、进展或结论，以及为什么值得关注；每条至少引用 2 条不同成员的原文作依据，不只描述某一个人的发言。',
     enabled: true,
   },
   {
-    key: 'threads',
-    label: '讨论主线与共识',
-    requirement: '提炼贯穿这段时间的主要讨论线索（3–6 条），说明每条主线的来龙去脉，指出群内达成的共识与仍有分歧的地方。',
+    key: 'voices',
+    label: '不同成员的视角与贡献',
+    requirement: '分析核心话题中 2–4 位成员各自提供的视角和贡献：谁提供信息、谁提出质疑、谁促成共识或行动；每人引 1 条原文，不能凭活跃度给人硬贴标签，发言少的人不要强行凑特点。',
     enabled: true,
   },
   {
-    key: 'quotes',
-    label: '金句墙',
-    requirement: '摘录 8–15 句有观点、有温度或有趣的原话，标注发言人（只用群内显示名），每句附上为何值得记住的简短理由。',
+    key: 'consensus',
+    label: '共识、分歧与未决问题',
+    requirement: '分开列出群内已形成的共识、真实存在的分歧、以及仍悬而未决的问题；每条引用不同成员原话，材料不足就明说，不强行制造对立或统一。',
     enabled: true,
   },
   {
-    key: 'roles',
-    label: '成员角色与互动',
-    requirement: '根据发言内容概括活跃成员在群里的角色（如气氛担当、信息达人、提问者、组织者）与表达风格，并说明各自依据，称呼只用群内显示名。',
+    key: 'next-steps',
+    label: '可执行的下一步',
+    requirement: '把讨论转成 2–4 条有具体对象、动作和完成信号的下一步建议（不要空泛的“多交流”），说明依据哪条原文或哪项统计事实；材料不足的建议标为待确认。',
     enabled: true,
   },
   {
     key: 'atmosphere',
-    label: '氛围与情绪',
-    requirement: '描述这段时间群内的整体氛围与情绪变化，指出高峰与低谷可能对应的事件，并引用原文佐证。',
-    enabled: false,
-  },
-  {
-    key: 'decisions',
-    label: '待办与结论',
-    requirement: '汇总群里明确达成的决定、约定或待办事项，逐条列出并提出人（群内显示名）；若没有明确记录，写「材料中未见明确记录」。每条结论须附至少 1 条来自原文的可溯源依据（群内显示名 + 时间或逐字片段），不得编造。',
-    enabled: false,
-  },
-  // 以下为模板专用模块：默认不启用，仅在套用对应模板时加入；每条要求都强调「结论 + 可溯源依据 + 群内显示名」。
-  {
-    key: 'swot',
-    label: 'SWOT 态势分析',
-    requirement: '用 SWOT 框架分析本群讨论：分别列出优势、劣势、机会、威胁四个维度。每个维度 2-4 条，每条必须给出「结论 + 至少 1 条来自原始消息的可溯源依据（群内显示名 + 时间或逐字片段）」，不得编造或使用实名/单位/wxid。',
+    label: '氛围与情绪走向',
+    requirement: '描述这段时间的 2–3 次氛围升温/降温节点或整体情绪走向，说明之前聊什么、什么触发了变化、谁接住了话；只基于可见互动和原文，不推断现实心理状态。',
     enabled: false,
   },
   {
     key: 'timeline',
     label: '关键事件时间线',
-    requirement: '按时间顺序梳理本群关键事件：每条含「时间 + 事件结论 + 至少 1 条原文依据（群内显示名 + 逐字片段）」。只记录材料中有明确时间或先后线索的事件，不确定的时间标注「时间未明确」，严禁编造。',
-    enabled: false,
-  },
-  {
-    key: 'conflict',
-    label: '争议与分歧',
-    requirement: '梳理本群的真实争议与分歧：列出主要争议议题、各方立场与依据。每条立场须给出「结论 + 至少 1 条原文依据（群内显示名 + 逐字片段）」。只记录材料中确实出现的分歧，不夸大、不编造，称呼只用群内显示名。',
+    requirement: '按时间顺序梳理有明确时间或先后线索的关键事件，每条含时间、事件、至少 1 条原文证据；时间不确定时标「时间未明确」，不编造先后关系。',
     enabled: false,
   },
 ];
 
-// 内置模板：新建预设时可一键套用。适度扩充到 6 个高质量模板，每个 2-6 个模块，
-// 每个 requirement 都要求「结论 + 可溯源依据 + 群内显示名」，不堆砌低质模板。
-// 注意：本结构即 /api/templates 的响应契约（id/name/description/timeRange/modules），字段名勿改。
+/** 模板模块构造：确保 /api/templates 下发的模块是自包含对象，不再映射旧 key。 */
+function tplModule(key, label, requirement, enabled = true) {
+  return { key, label, requirement, enabled };
+}
+
+/**
+ * 10 个按“谁在用这份报告、用来做什么决定”设计的预设模板。
+ * 每个模板有明确的 role（读者）与 purpose（目的），该目的会注入系统提示词，
+ * 让概述、主线、金句、画像和专题都围绕同一个使用场景取舍。
+ * 注意：id/name/role/purpose/description/timeRange/style/modules 是 /api/templates 的契约。
+ */
 const BUILTIN_TEMPLATES = [
   {
-    id: 'weekly',
-    name: '群聊周报',
-    description: '最近 7 天 · 话题 / 主线 / 金句',
+    id: 'owner-vitality',
+    name: '群主 · 提活诊断',
+    role: '群主 / 社群运营',
+    purpose: '找出群里的活跃节律、能带节奏的人和话题，给出下周可直接执行的提活动作，让更多人愿意开口。',
+    adviceFocus: '面向群主给出提活行动：锁定具体活跃时段与冷场窗口、可复用的点火话题或开场话术、低打扰的成员联动；写清何时试、谁来发、如何判断带动效果。',
+    description: '最近 14 天 · 活跃时段 / 点火话题 / 带动者 / 提活话术',
+    timeRange: 'last14d',
+    style: 'affirmative',
+    modules: [
+      tplModule('pulse', '活跃节律与冷场窗口', '结合系统给出的分时、星期与逐日统计，用具体数字指出 2 个最值得发起话题的活跃时段和 1–2 个冷场窗口。判断必须与统计一致；再引用 1–2 条真实消息，说明活跃时大家通常在聊什么、冷场前话题是怎么断掉的。'),
+      tplModule('igniters', '点火话题与可直接用的话术', '找出 2–3 类曾让多人接话的话题类型，用原文证据说明它为何能点燃讨论（低门槛、有共鸣、有争议或实用等）。每类给出 1 条符合本群语气的开场话术，可直接复制发送；不要编造群外热点或数据。'),
+      tplModule('bridges', '关键带动者与低打扰联动', '识别 2–3 位对他人接话影响最大的成员（不只按发言量）：说明他们具体怎么带动讨论（抛问题、接梗、给帮助、总结等），各引 1 条本人发言和 1 条他人回应作证。给群主 1–2 条自然、不尴尬的联动建议，如邀请谁补位、向谁请教什么。'),
+    ],
+  },
+  {
+    id: 'moderator-order',
+    name: '群管理 · 秩序雷达',
+    role: '群管理员 / 社群治理者',
+    purpose: '尽早发现可能升级的摩擦、刷屏、广告与规则争议，用最少干预维持群秩序，避免误伤正常交流。',
+    adviceFocus: '面向群管理员给出分级、克制、对事不对人的秩序行动：先澄清或私聊提醒还是公开说明，何时介入，使用什么简短话术，以及怎样确认冲突降级、避免误伤正常玩笑。',
+    description: '最近 14 天 · 摩擦信号 / 秩序风险 / 共识与分级处理',
+    timeRange: 'last14d',
+    style: 'calm',
+    modules: [
+      tplModule('friction', '摩擦点与升级信号', '找出最近可能引发摩擦的 2–3 个具体事件或互动，按「轻微不适 / 需要关注 / 可能升级」仅基于原文判断程度。写清谁对什么不满、是否有回应或台阶，引用相关各方的原话；不揣测动机、不贴人格标签、不替人下心理结论。若没有明显摩擦，就直说群秩序总体平稳并说明证据边界。'),
+      tplModule('order-risks', '刷屏、广告与规则风险', '检查刷屏或重复刷屏、广告引流链接、隐私信息暴露、深夜打扰等秩序风险；只列有原文证据的 2–3 项，说明频次或模式、是否引发他人反感。正常分享和玩笑不要误判，证据不足不列。'),
+      tplModule('rule-actions', '群规共识与分级处理建议', '从成员明确表达的边界和期望中提炼 2–3 条群规共识或争议点，引用原话。给管理员 1–3 条分级处理建议（提醒、私聊、移出等对应的适用情形）以及可直接复制的简短提醒话术，语气克制、对事不对人；涉及处罚时提醒先核实事实。'),
+    ],
+  },
+  {
+    id: 'opinion-leader',
+    name: '意见领袖 · 议题引领',
+    role: '群内意见领袖 / 话题发起者',
+    purpose: '找到群里关心却还没被讲透的议题与共鸣点，设计有信息增量的议题引领方式，提高讨论质量。',
+    adviceFocus: '面向意见领袖给出议题引领行动：优先在哪个未聊透的问题上发言、怎样把观点转成有增量的提问、要先补充什么材料、邀请哪些有相关经验的成员、如何观察到讨论质量改善。',
+    description: '最近 7 天 · 未被回答的问题 / 共鸣与分歧 / 议题引领方案',
     timeRange: 'last7d',
-    modules: ['topics', 'threads', 'quotes'],
+    style: 'neutral',
+    modules: [
+  tplModule('unanswered', '被问到却没聊透的问题', '找出 2–4 个群友真实提出、但没有得到充分回答或只得到单一观点的问题；引用提问者原话，说明缺的是哪类信息、经验或回应。已经被聊透或只是反问、起哄的不要列入。'),
+      tplModule('resonance', '共鸣点、分歧点与被忽略视角', '找出近期最能引起多人附和或情绪共鸣的 1–2 个点，以及 1 个存在真实分歧的议题；各用不同成员的原文说明立场，不要只引用一个人，也不要把没表态的人算作支持。'),
+      tplModule('lead-playbook', '下周议题引领方案', '给意见领袖 2–3 个下周可发起的议题（不是直接灌输结论）：每个含 1 条开场提问、需要准备的一条信息增量（材料没有的数据或事实标为「需作者补充核实」）、最适合邀请的 1–2 位成员（基于其此前发言证据）以及怎样算讨论成功。不要编造群外数据。'),
+    ],
   },
   {
-    id: 'people',
-    name: '成员画像集',
-    description: '全部记录 · 角色 / 互动 / 风格',
-    timeRange: 'all',
-    modules: ['roles', 'atmosphere'],
+    id: 'joker-vibe',
+    name: '乐子人 · 接梗与氛围手册',
+    role: '乐子人 / 群内气氛组',
+    purpose: '发现本群真正好笑的梗、接梗点和氛围开关，给出不冷场、不冒犯的玩法和下一句怎么接。',
+    adviceFocus: '面向乐子人给出安全、自然的接梗与整活行动：在哪个具体对话节点接哪类梗、给出可直接发的一句接法、适合跟谁互动、避开哪条真实边界，以及如何从回应判断玩笑接住了且没冒犯。',
+    description: '最近 14 天 · 本群梗图谱 / 氛围开关 / 安全整活清单',
+    timeRange: 'last14d',
+    style: 'sharp',
+    modules: [
+      tplModule('meme-map', '本群梗图谱：哪些梗真的响了', '找出 2–3 个真正引发多人接话、模仿或笑场的群内梗或固定笑点；每个用原文给出至少 2 条证据（出现/起因 + 他人如何接）。能确认最早使用才写谁先说的，不能确认就写「溯源不明」；没人接的自嗨冷笑话不算。'),
+      tplModule('vibe-switch', '氛围温度与情绪开关', '描述这段群聊的 2–3 次氛围升温或降温节点：之前大家在聊什么、谁怎么转了气氛、其他人是否跟上。引用不同成员的原文；不嘲笑或贬低任何成员，不把玩笑解读成现实敌意。'),
+      tplModule('safe-play', '不冒犯的整活与接梗清单', '给乐子人 3 条下周可直接用的轻量整活或接梗灵感（对应前面的真实证据），每条附一句可发的开场/接梗话术与适用场景。再列 1–2 条基于本群真实边界或常识的避雷提醒，不能把群友的个人特点或外貌、身份当笑料。'),
+    ],
   },
   {
-    id: 'full',
-    name: '完整群聊洞察',
-    description: '最近 30 天 · 话题 / 主线 / 金句 / 角色 / 氛围 / 结论',
+    id: 'observer-digest',
+    name: '旁观者 · 五分钟补课',
+    role: '刚进群的旁观者 / 潜水成员',
+    purpose: '用最少时间看懂群里最近在聊什么、谁是谁、有哪些黑话和梗，以及怎样自然加入话题。',
+    adviceFocus: '面向刚进群或潜水者给出低压力融入行动：先观察什么、选哪个具体话题和时机开口、向谁请教什么、可直接发的第一句话，以及如何判断对方愿意继续聊而不冒犯或像查户口。',
+    description: '最近 7 天 · 群情速览 / 互动关系 / 黑话词典 / 加入切口',
+    timeRange: 'last7d',
+    style: 'neutral',
+    modules: [
+      tplModule('quick-map', '五分钟看懂：在聊什么、谁是谁', '给刚进群或潜水的人一份速览：用 3–5 条说清本期主要话题和进展，再用 3–5 位关键成员的一句话定位（他/她在这些话题里提供什么，引用 1 条本人近期发言）。不要重复完整成员画像，只做入群导航。'),
+      tplModule('social-map', '互动关系与容易被忽略的人', '仅基于可见的回复、点名、接话，找出 2–3 组经常互动的成员组合，以及 1–2 位发言未必多但持续提供信息或善意的人；各给原文证据。不推断私交、现实关系或立场。'),
+      tplModule('glossary', '黑话、缩写与群内梗词典', '挑 3–6 个新人可能看不懂的群内黑话、缩写、昵称代称或梗，给出原文用法和从上下文推断的含义；含义不确定就标「据上下文推测」，宁缺毋滥，不要编造来源。'),
+      tplModule('starter-kit', '自然加入不尴尬的切口', '给旁观者或新成员 2–3 个现在就能用的话题切口或接话方式：对应哪个还没聊透的话题、可以问谁（显示名）、一句示例话术。要求不冒犯、不像查户口，并引用相关原话。'),
+    ],
+  },
+  {
+    id: 'creator-selection',
+    name: '自媒体人 · 选题与素材',
+    role: '自媒体创作者 / 内容编辑',
+    purpose: '从群里真实讨论中筛出有传播力、有信息增量的选题与可引用素材，标清需要另行核实的边界。',
+    adviceFocus: '面向创作者给出选题与内容制作行动：优先做哪个选题切口、受众为何关心、下一步先核实哪些事实或补采什么素材、采用什么内容形式与发布检验方式，严禁把聊天线索直接当已核实事实。',
+    description: '最近 14 天 · 选题切口 / 读者痛点 / 内容形式与核实清单',
+    timeRange: 'last14d',
+    style: 'sharp',
+    modules: [
+      tplModule('angle-mine', '选题切口：有传播力的 3 个角度', '从真实讨论中筛 2–3 个有传播力的选题角度。每个写清角度是什么、为什么会被关注（实用、共鸣、反差、争议或信息差）、对应群内原文证据，以及哪些事实还需要作者另行核实。聊天内容只是线索，不能直接当已核实事实。'),
+      tplModule('audience-pain', '读者痛点、误区与反常识经验', '提炼 2–3 个能迁移到更广读者的痛点、常见误区或反常识经验；每条引用不同群友的原话说明。若只是小圈子自嗨、没有外溢价值就直说，不要硬拔高成公共议题。'),
+      tplModule('material-plan', '内容形式与补充清单', '给创作者 2–3 个可执行的内容形式建议（图文、问答、避坑清单、小调查等），分别对应上面的选题，并列出需要补充核实的问题或愿意进一步分享的群友类型。可点名已明确表达分享意愿的人，但不要编造联系方式、授权或未说过的经历。'),
+    ],
+  },
+  {
+    id: 'event-planner',
+    name: '活动策划 · 小活动孵化',
+    role: '活动策划 / 社群运营',
+    purpose: '把群里的真实兴趣和未被满足的需求，变成低成本、高参与度的小活动点子与可执行流程。',
+    adviceFocus: '面向活动策划给出可落地的小活动行动：优先验证哪一个真实需求、先办什么低成本形式、何时发出什么邀请文案、谁负责哪个环节、冷场或报名不足怎么调整，以及看哪些参与信号决定继续或停止。',
+    description: '最近 14 天 · 需求信号 / 活动概念 / 预热与执行流程',
+    timeRange: 'last14d',
+    style: 'affirmative',
+    modules: [
+      tplModule('demand-signals', '兴趣与需求信号', '找出 2–4 个成员明确表达过的兴趣、困扰、愿望或反复被问到的问题（如想约活动、想学什么、抱怨什么不便）；引用原话并标信号强弱（多人附和或仅一人提及）。不要把未表态的人算进去，也不虚构投票结果。'),
+      tplModule('event-concepts', '3 个低门槛活动点子', '基于上述信号给 2–3 个具体活动方案：名称、形式（线上/线下/混合）、为什么契合这群人（连到信号证据）、参与门槛与需要的人手。优先低成本、小规模也能成局的方案，没有证据支持的偏好不要编。'),
+      tplModule('runbook', '预热—进行—复盘执行单', '为最推荐的一个活动写可落地流程：预热阶段 1 条群内邀请文案（符合本群语气、不硬广）、发布时间建议（只依据系统统计或已有证据，没有就写需试发）、现场角色分工、冷场或报名的备选方案，以及 2–3 个复盘指标。行动项要具体到谁做什么。'),
+    ],
+  },
+  {
+    id: 'brand-listening',
+    name: '品牌产品 · 用户声音雷达',
+    role: '品牌运营 / 产品与客服',
+    purpose: '从真实对话里听见用户明确表达的需求、评价与可跟进线索，输出能转给产品与客服的行动清单。',
+    adviceFocus: '面向品牌运营、产品与客服给出跟进行动：哪条用户声音优先转给哪个责任角色，下一步先核实什么、怎样回应或验证问题、在什么时限和方法验证改善，不虚构承诺、补偿或需求普遍性。',
+    description: '最近 30 天 · 真实评价 / 未满足需求 / 产品客服跟进清单',
     timeRange: 'last30d',
-    // 明确列出默认启用的 6 个模块，避免把模板专用模块（swot/timeline/conflict）也带进来。
-    modules: ['topics', 'threads', 'quotes', 'roles', 'atmosphere', 'decisions'],
+    style: 'calm',
+    modules: [
+      tplModule('voice-of-customer', '真实评价与触发场景', '只提取群内明确提到具体品牌、产品或服务的使用评价（正面、负面、中立），每条引用原话并写清评价对象与触发场景。若本期没有明确评价，就直说「本期没有明确的品牌/产品评价」，不要把日常闲聊硬当用户反馈。'),
+      tplModule('unmet-needs', '未被满足的需求与现有替代方案', '找出 2–3 个明确的痛点、抱怨或未满足需求（若有），说明用户现在怎么凑合解决、阻碍是什么，并引用原话。区分功能缺失、体验问题、价格或服务、信息不足；不要替用户杜撰需求。'),
+      tplModule('followup-list', '给产品与客服的跟进清单', '把前两项转成 2–4 条可跟进事项：现象、建议责任角色（产品/客服/运营）、优先级（高/中/低）及理由、可公开回应时的回复口径（不承诺未确认的补偿或时间）。每条须有证据，或明确标注「待验证假设」。'),
+    ],
   },
   {
-    id: 'swot',
-    name: 'SWOT 态势研判',
-    description: '最近 30 天 · 优势 / 劣势 / 机会 / 威胁 + 结论依据',
-    timeRange: 'last30d',
-    modules: ['swot', 'decisions', 'threads'],
+    id: 'newcomer-guide',
+    name: '新成员 · 融入破冰指南',
+    role: '刚加入的新成员',
+    purpose: '弄懂这里的交流习惯与边界，找到同频的人，写出不尴尬的第一条消息并自然加入当前话题。',
+    adviceFocus: '面向新成员给出具体融入行动：先补看哪些近期对话、选择谁与哪个当前话题、怎样介绍自己或问一个自然的问题、需避开哪些边界，以及用什么可观察的回应判断可以继续聊。',
+    description: '最近 7 天 · 群内相处习惯 / 同频成员 / 自我介绍与开口话术',
+    timeRange: 'last7d',
+    style: 'affirmative',
+    modules: [
+      tplModule('norms', '入群须知：这里喜欢怎样的交流', '根据群成员明显示意或互动反馈，总结 2–4 条这个群的交流习惯与边界（如喜欢简短直接、禁止广告、尊重隐私等）；给原话证据，不要把个人习惯当群规，不明确处写「尚不明确」。'),
+      tplModule('people', '找到同频的人', '从近期真实发言中挑 2–3 位与新人在兴趣或需求上可能合拍的成员，说明他们常聊什么、愿意分享或帮助什么，并引用 1 条原话。理由必须来自材料，不臆测性格或私生活。'),
+      tplModule('icebreakers', '自我介绍与第一次开口', '给新成员 1 条 60 字以内的群内自我介绍模板（符合本群语气、自然不自夸），以及 2–3 条可以接当前话题的第一句话；标注适合对话的对象或时机，并引用当前话题原文。'),
+    ],
   },
   {
-    id: 'timeline',
-    name: '关键事件时间线',
-    description: '全部记录 · 事件时间线 + 达成结论 + 金句',
-    timeRange: 'all',
-    modules: ['timeline', 'decisions', 'quotes'],
-  },
-  {
-    id: 'decision',
-    name: '决策与争议复盘',
-    description: '最近 30 天 · 决策共识 / 争议分歧 / 主线',
-    timeRange: 'last30d',
-    modules: ['decisions', 'conflict', 'threads'],
+    id: 'knowledge-keeper',
+    name: '知识官 · 纪要待办追踪',
+    role: '知识管理员 / 项目协作者',
+    purpose: '把群聊里的决定、承诺、待办与未解问题沉淀下来，明确下一步找谁确认，让讨论真正落地。',
+    adviceFocus: '面向知识官或项目协作者给出落地行动：优先整理哪条决定或承诺、找谁在何时确认责任人/截止时间/进展、怎样记录与提醒未决问题、下一次检查什么证据判断待办是否真正闭环。',
+    description: '最近 14 天 · 已定事项 / 承诺与负责人 / 未决问题与下一步',
+    timeRange: 'last14d',
+    style: 'calm',
+    modules: [
+      tplModule('decisions', '已拍板与共识', '只列材料里明确达成的决定或共识：谁提出、谁确认或附和、具体内容、时间；每条给逐字证据。没有明确拍板就写「本期未见明确决定」，不能把讨论意见或个人建议当成决定。'),
+      tplModule('commitments', '承诺、待办与负责人', '提取成员明确承诺或认领的待办（如「我来…」「明天发…」）：任务、负责人（显示名）、时间点（没有就写未约定）、当前进展线索，必须引用原话。不要把建议、反问或玩笑当承诺。'),
+      tplModule('open-questions', '悬而未决的问题与下一步', '列出 2–4 个仍未被回答或未定论的问题：卡在哪里、涉及谁（引用显示名及原话）、建议下一步找谁确认或补什么信息。若材料没有未决问题，就说明没有发现。'),
+    ],
   },
 ];
+
+/** 把内置模板转成 /api/templates 的稳定响应（不打补丁覆盖前端）。 */
+function templateResponse(t) {
+  return {
+    id: t.id,
+    name: t.name,
+    role: t.role,
+    purpose: t.purpose,
+    adviceFocus: t.adviceFocus || '',
+    description: t.description,
+    timeRange: t.timeRange,
+    style: t.style,
+    modules: t.modules.map((m) => ({ ...m })),
+  };
+}
 
 function defaultModules() {
   return DEFAULT_MODULES.map((m) => ({ ...m }));
@@ -434,10 +546,10 @@ function dateStr(d) {
 
 // 任务过程落盘：每条 log 同时追加一行到本地 任务过程.md（本地时间，写失败静默）。
 const taskLogChains = new Map();
-function appendTaskLog(workspaceDir, run, msg) {
+function appendTaskLog(reportsDir, run, msg) {
   try {
-    if (!workspaceDir || !run?.id || !SAFE_ID.test(String(run.id))) return;
-    const dir = path.join(workspaceDir, 'reports', String(run.id));
+    if (!reportsDir || !run?.id || !SAFE_ID.test(String(run.id))) return;
+    const dir = path.join(reportsDir, String(run.id));
     const file = path.join(dir, '任务过程.md');
     const d = new Date();
     const p2 = (n) => String(n).padStart(2, '0');
@@ -554,8 +666,8 @@ function defaultSettings() {
     groupEnabled: true,
     // 以下两项是全局默认口径；模板模块的 requirement 文本可以引用这些口径，
     // 但不要在模块要求里再用数字重复一遍（避免设置与模板两处口径打架）。
-    quoteTarget: 18,
-    threadTarget: 11,
+    quoteTarget: 8,
+    threadTarget: 6,
     thinking: false,
     outputDir: '',
     outputHtml: true,
@@ -583,9 +695,10 @@ function normalizeSettings(raw) {
     model: str(r.model, d.model) || d.model,
     // 并发数即同时进行的 LLM 调用数上限，限制在 1-8 防止打爆模型服务。
     concurrency: intOf(r.concurrency, d.concurrency, 1, 8),
-    batchSize: intOf(r.batchSize, d.batchSize, 5, 1000),
-    quoteTarget: intOf(r.quoteTarget, intOf(r.quotesTarget, d.quoteTarget, 1, 100), 1, 100),
-    threadTarget: intOf(r.threadTarget, intOf(r.threadsTarget, d.threadTarget, 1, 50), 1, 50),
+    batchSize: intOf(r.batchSize, d.batchSize, 20, 1000),
+    // 质量优先：金句上限 10、主线上限 8（宁缺毋滥，不再靠堆条数显得丰富）。
+    quoteTarget: intOf(r.quoteTarget, intOf(r.quotesTarget, d.quoteTarget, 3, GOLD_QUOTE_MAX), 3, GOLD_QUOTE_MAX),
+    threadTarget: intOf(r.threadTarget, intOf(r.threadsTarget, d.threadTarget, 3, THREAD_MAX), 3, THREAD_MAX),
     outputDir: str(r.outputDir, ''),
   };
   const ov = Array.isArray(r.remarkOverrides) ? r.remarkOverrides : (Array.isArray(r.overrides) ? r.overrides : []);
@@ -607,6 +720,13 @@ function normalizeSettings(raw) {
   return s;
 }
 
+/** 所有模板都必须带明的建议方向；旧自定义模板未填写时，从报告目的派生而非留空。 */
+function fallbackAdviceFocus(role, purpose) {
+  const r = str(role, '').trim().slice(0, 50) || '读者';
+  const p = str(purpose, '').trim().replace(/\s+/g, ' ').slice(0, 150);
+  return `围绕报告目的${p ? `「${p}」` : ''}，给${r}可直接执行的优先行动：先处理什么、具体怎么做、何时由谁执行、怎样判断有效。`.slice(0, 300);
+}
+
 function normalizePreset(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const g = r.group && typeof r.group === 'object' ? r.group : {};
@@ -623,23 +743,53 @@ function normalizePreset(raw) {
   } else if (typeof tr === 'string') {
     mode = tr;
   }
-  const alias = { last7d: 'last7d', last30d: 'last30d', lastN: 'lastN', custom: 'custom', all: 'all', week: 'last7d', month: 'last30d' };
+  const alias = { last7d: 'last7d', last7: 'last7d', last14d: 'last14d', last14: 'last14d', last30d: 'last30d', last30: 'last30d', lastN: 'lastN', custom: 'custom', all: 'all', week: 'last7d', month: 'last30d' };
   mode = alias[mode] || 'all';
   if (r.lastNDays !== undefined) days = intOf(r.lastNDays, days, 1, 3650);
+  // 固定窗口的天数以 mode 为准：旧记录里可能残留 lastNDays:7，但 timeRange 已是 last14d/last30d。
+  if (mode === 'last7d') days = 7;
+  else if (mode === 'last14d') days = 14;
+  else if (mode === 'last30d') days = 30;
   from = str(r.from, from);
   to = str(r.to, to);
-  const modules = Array.isArray(r.modules) ? r.modules.filter((m) => m && typeof m === 'object').map((m, i) => ({
-    key: str(m.key, `module-${i + 1}`),
-    label: str(m.label, `模块 ${i + 1}`),
-    requirement: str(m.requirement, ''),
-    enabled: m.enabled !== false,
-  })) : [];
+  // 保留模板模块的稳定 key（模板设置与报告字段靠它对齐）；缺少 key 或与前面重复时才补位，
+  // 不能让两个启用模块都叫 module-1，否则报告解析/编辑切换会把内容和来源串位。
+  const usedKeys = new Set();
+  const modules = Array.isArray(r.modules) ? r.modules.filter((m) => m && typeof m === 'object').map((m, i) => {
+    let key = str(m.key, '') || `module-${i + 1}`;
+    if (usedKeys.has(key)) key = `${key}-${i + 1}`;
+    usedKeys.add(key);
+    return {
+      key,
+      label: str(m.label, `专题 ${i + 1}`).slice(0, 40),
+      requirement: str(m.requirement, '').slice(0, 2000),
+      enabled: m.enabled !== false,
+    };
+  }) : [];
   const outs = r.outputs && typeof r.outputs === 'object' ? r.outputs : {};
   const html = outs.html === undefined ? (r.outputHtml === undefined ? true : !!r.outputHtml) : !!outs.html;
   const png = outs.png === undefined ? (r.outputPng === undefined ? true : !!r.outputPng) : !!outs.png;
+  const templateId = str(r.templateId, '').slice(0, 80);
+  const templateChoice = str(r.templateChoice, '').trim().slice(0, 160)
+    || (templateId === 'generated' ? 'generated' : (templateId ? `builtin:${templateId}` : ''));
+  const role = str(r.role, '').slice(0, 80);
+  const purpose = str(r.purpose, str(r.goal, '')).slice(0, 500);
+  const adviceFocus = str(r.adviceFocus, str(r.advice, '')).slice(0, 600)
+    || fallbackAdviceFocus(role, purpose);
   return {
     id: str(r.id, '') || randomUUID(),
     name: str(r.name, '') || '未命名预设',
+    // 报告读者/角色与目的：决定分析取舍（写什么、为谁解决什么问题），不是装饰字段。
+    role,
+    purpose,
+    // 本模板希望交付的专业建议重点：与 purpose/role 同源，贯穿模板卡、编辑器、分析与报告。
+    adviceFocus,
+    // 模板意图随预设快照持久化：description 是适用场景说明，展示在模板/预设卡片；
+    // 真正影响分析取舍与报告头部的是 role / purpose，不拿场景说明替代分析指令。
+    description: str(r.description, str(r.desc, '')).slice(0, 600),
+    templateId,
+    templateName: str(r.templateName, '').slice(0, 80),
+    templateChoice,
     group: { id: str(g.id, str(r.groupId, '')), name: str(g.name, str(r.groupName, '')) },
     timeRange: mode,
     lastNDays: days,
@@ -652,6 +802,29 @@ function normalizePreset(raw) {
     createdAt: r.createdAt || nowIso(),
     updatedAt: nowIso(),
   };
+}
+
+/**
+ * 一次性升级旧版本界面默认生成的三个通用人物模块（「性格与表达风格 / 擅长与常聊 / 群内角色」）。
+ * 这些通用模块正是“标签多、证据少、读完没有用途”的来源；保留用户已有预设的名称/群/时间/风格/输出设置，
+ * 换成面向报告目的的新默认模块并补上场景 purpose。迁移后 key 不再是 module-N，因此不会重复触发；
+ * 用户之后可自由编辑或清空 role/purpose。
+ */
+function upgradeLegacyPresets(presets) {
+  let changed = 0;
+  for (const p of Array.isArray(presets) ? presets : []) {
+    if (!p || p.role || p.purpose || !Array.isArray(p.modules) || !p.modules.length) continue;
+    const legacyKeys = p.modules.every((m) => /^module-\d+$/.test(str(m?.key, '')));
+    const legacyLabels = p.modules.some((m) => /^(性格与表达风格|擅长与常聊|群内角色)$/.test(str(m?.label, '')));
+    if (!legacyKeys || !legacyLabels) continue;
+    p.role = '群主 / 群成员';
+    p.purpose = '看懂近期群里在聊什么、谁在推动讨论、哪些话题能引发回应，并找到可执行的下一步。';
+    p.adviceFocus = fallbackAdviceFocus(p.role, p.purpose);
+    p.modules = defaultModules();
+    p.updatedAt = nowIso();
+    changed++;
+  }
+  return changed;
 }
 
 /* ------------------------------------------------------------------ *
@@ -706,6 +879,7 @@ function registerRoutes(ctx, config, entry) {
       runs: Array.isArray(config.runs) ? config.runs.slice(0, MAX_RUNS) : [],
     };
     sharedState.settings.workspaceDir = str(config.workspaceDir, '') || sharedState.settings.workspaceDir;
+    sharedState.__legacyUpgraded = upgradeLegacyPresets(sharedState.presets);
   }
   const state = sharedState;
 
@@ -746,7 +920,7 @@ function registerRoutes(ctx, config, entry) {
         recovered = true;
       }
     }
-    if (recovered) persist();
+    if (recovered || state.__legacyUpgraded) persist();
 
     // 启动时按磁盘实际文件校正历史记录（清理已被手工删除的旧报告，补齐 report 指针）。
     if (state.settings.workspaceDir) {
@@ -759,7 +933,7 @@ function registerRoutes(ctx, config, entry) {
     if (!Array.isArray(run.logs)) run.logs = [];
     run.logs.push(`[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`);
     if (run.logs.length > MAX_LOGS) run.logs = run.logs.slice(-MAX_LOGS);
-    appendTaskLog(state.settings?.workspaceDir, run, msg);
+    appendTaskLog(reportsRoot(state), run, msg);
   }
 
   ctx.effect(() => {
@@ -890,16 +1064,7 @@ async function handle(req, res, svc, state, helpers) {
     return json(res, 200, {
       ok: true,
       defaultModules: defaultModules(),
-      templates: BUILTIN_TEMPLATES.map((t) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description,
-        timeRange: t.timeRange,
-        modules: t.modules
-          .map((k) => DEFAULT_MODULES.find((m) => m.key === k))
-          .filter(Boolean)
-          .map((m) => ({ ...m })),
-      })),
+      templates: BUILTIN_TEMPLATES.map(templateResponse),
     });
   }
 
@@ -1016,7 +1181,7 @@ async function handle(req, res, svc, state, helpers) {
     const base = state.settings.workspaceDir;
     let target = base;
     if (run && base) {
-      const candidate = path.join(base, 'reports', id);
+      const candidate = runDir(state, id, run);
       try { if ((await fs.stat(candidate)).isDirectory()) target = candidate; } catch {}
     }
     if (!target) return json(res, 409, { error: '尚未设置工作区，无法打开输出目录。', code: 'no_workspace' });
@@ -1038,7 +1203,9 @@ async function handle(req, res, svc, state, helpers) {
     if (!SAFE_ID.test(id)) return json(res, 400, { error: '任务编号无效。', code: 'bad_request' });
     const base = state.settings.workspaceDir;
     if (!base) return json(res, 409, { error: '尚未设置工作区，无法定位输出目录。', code: 'no_workspace' });
-    let target = path.join(base, 'reports', id);
+    const run = state.runs.find((r) => r.id === id);
+    let target = runDir(state, id, run);
+    try { if (!(await fs.stat(target)).isDirectory()) target = reportsRoot(state) || base; } catch { target = reportsRoot(state) || base; }
     try { if (!(await fs.stat(target)).isDirectory()) target = base; } catch { target = base; }
     return json(res, 200, { ok: true, dir: target });
   }
@@ -1062,9 +1229,23 @@ function publicRun(r) {
  * 历史记录与文件同步 / 删除 / 模板解析生成
  * ------------------------------------------------------------------ */
 
-function runDir(state, id) {
-  if (!state?.settings?.workspaceDir || !SAFE_ID.test(String(id || ''))) return '';
-  return path.join(state.settings.workspaceDir, 'reports', id);
+function reportsRoot(state) {
+  const base = state?.settings?.workspaceDir;
+  if (!base) return '';
+  const custom = str(state?.settings?.outputDir, '').trim();
+  if (!custom) return path.join(base, 'reports');
+  return path.isAbsolute(custom) ? path.normalize(custom) : path.resolve(base, custom);
+}
+
+function runDir(state, id, run) {
+  if (!SAFE_ID.test(String(id || ''))) return '';
+  // 历史任务按生成时记录的实际目录追踪：之后修改设置里的输出目录，
+  // 不能让旧报告突然“消失”，也不能误删新目录里的同名任务。
+  const recorded = str(run?.report?.dir, str(run?.outputDir, '')).trim();
+  if (recorded && path.isAbsolute(recorded)) return path.normalize(recorded);
+  const root = reportsRoot(state);
+  if (!root) return '';
+  return path.join(root, String(id));
 }
 
 /**
@@ -1079,7 +1260,7 @@ async function reconcileRuns(state) {
   const kept = [];
   for (const run of state.runs) {
     if (run.status === 'running' || run.status === 'queued') { kept.push(run); continue; }
-    const dir = runDir(state, run.id);
+    const dir = runDir(state, run.id, run);
     let htmlExists = false;
     let pngExists = false;
     if (dir) {
@@ -1127,7 +1308,7 @@ async function serveDeleteRun(req, res, state, helpers) {
   if (run.status === 'running' || run.status === 'queued') {
     return json(res, 409, { error: '该任务仍在生成中，请等完成后再删除。', code: 'run_active' });
   }
-  const dir = runDir(state, id);
+  const dir = runDir(state, id, run);
   let removedFiles = false;
   if (dir) {
     try {
@@ -1258,9 +1439,12 @@ async function serveGenerateTemplate(req, res, svc, state) {
 
   const system = [
     stylePrefix ? stylePrefix + '\n（以上为模板设计时的语气/取向参考，不影响下面的 JSON 结构约束。）' : '',
-    '你是分析报告模板设计助手。根据用户提供的文件/图片/网页内容与要求，提炼出一组「分析模块」模板。',
-    '输出必须是一个 JSON 对象：{"name":"模板名称","description":"一句话说明","modules":[{"label":"模块名","requirement":"具体到可直接执行的分析要求","enabled":true}]}。',
-    '最多返回 8 个模块（至少 2 个）；每个 label 为 2-40 个字符且互不重复（去除首尾空白后不区分大小写比较），每个 requirement 为 8-800 个字符，必须具体可执行，不要使用「模块1」之类的占位符或空泛套话。requirement 要说明分析角度、输出形式、是否引用原文，称呼只用群内显示名；不要输出真实姓名或单位信息；只输出 JSON，不要代码块与解释。',
+    '你是分析报告模板设计助手。根据用户提供的文件/图片/网页内容与要求，设计一套「有明确读者、明确用途」的群聊报告模板，而不是堆数据清单。',
+    '先确定谁会用这份报告、要拿它做什么决定，再反推分析模块。输出必须是一个 JSON 对象：{"name":"模板名称（≤20字）","description":"一句话说明（≤60字，写清场景产出）","role":"报告读者/角色（≤30字，如：群主 / 活动策划）","purpose":"报告目的与可执行产出（≤150字：为谁解决什么问题、要给出什么行动结论）","adviceFocus":"专业建议重点（≤200字：读者拿到报告后，应针对哪些真实现象/数据给出哪些具体、可执行、可验收的建议；不要通用套话）","modules":[{"label":"模块名","requirement":"具体到可直接执行的分析要求","enabled":true}]}。',
+    '最多返回 8 个模块（至少 2 个）；每个 label 为 2-40 个字符且互不重复（去除首尾空白后不区分大小写比较），每个 requirement 为 8-800 个字符，必须具体可执行，不要使用「模块1」之类的占位符或空泛套话。',
+    '每个 requirement 必须写明：分析什么对象/角度、判断标准或输出结构、是否需要逐字原文证据（涉及时至少要求引用不同成员原话）、可执行产出（如话术/行动建议/清单要具体到对象和动作）。模块之间不要重复；不能只因某个成员发言多就贴性格标签；要求应服务于 purpose，避免泛泛的“分析氛围/总结话题”。',
+    'adviceFocus 必须紧扣这个模板的读者角色与报告目的，说明最终「专业建议」要解决什么、给读者哪些能直接照做的动作、何时做、如何判断有效；不要写“加强互动、提升氛围”之类放到任何群都成立的泛泛表述。',
+    '称呼只用群内显示名；不要输出真实姓名或单位信息；只输出 JSON，不要代码块与解释。',
   ].filter(Boolean).join('\n');
   const messages = [{ role: 'user', content: parts }];
   const controller = new AbortController();
@@ -1339,13 +1523,25 @@ async function serveGenerateTemplate(req, res, svc, state) {
   if (list.length < 2) {
     return json(res, 502, { error: '模型返回的可用模块不足 2 个，请补充更明确的要求后重试。', code: 'empty_template' });
   }
+  // 生成的是「有读者的报告模板」而非数据清单：没有适用角色/目的就无法指导分析取舍，宁可让用户重试也不落一个无目的模板。
+  const genName = str(obj?.name, '自定义模板').slice(0, 40) || '自定义模板';
+  const genRole = str(obj?.role, obj?.audience, '').trim().slice(0, 80);
+  const genPurpose = str(obj?.purpose, obj?.goal, '').trim().slice(0, 500);
+  const genAdviceFocus = str(obj?.adviceFocus, obj?.adviceGoal, '').trim().slice(0, 600);
+  const genDesc = str(obj?.description, '').trim().slice(0, 200) || genPurpose.slice(0, 120);
+  if (!genRole) return json(res, 502, { error: '模型没有给出模板的适用角色（role）。请重新生成，在补充说明中写明这份模板给谁用。', code: 'empty_template' });
+  if (genPurpose.length < 6) return json(res, 502, { error: '模型没有给出明确的报告目的（purpose）。请重新生成，并说明读者要拿这份报告做什么决定。', code: 'empty_template' });
+  if (genAdviceFocus.length < 12) return json(res, 502, { error: '模型没有给出具体的专业建议重点（adviceFocus）。请重新生成，并说明最终建议要帮助读者采取什么行动。', code: 'empty_template' });
   const warning = rawModules.length > 8
     ? `模型返回了 ${rawModules.length} 个模块，已保留前 8 个。`
     : '';
   return json(res, 200, {
     ok: true,
-    name: str(obj?.name, '自定义模板').slice(0, 40) || '自定义模板',
-    description: str(obj?.description, '').slice(0, 120),
+    name: genName,
+    description: genDesc,
+    role: genRole,
+    purpose: genPurpose,
+    adviceFocus: genAdviceFocus,
     modules: list,
     ...(warning ? { warning } : {}),
   });
@@ -1402,7 +1598,10 @@ async function serveAsset(req, res, rel) {
 
 async function serveReportFile(res, state, id, kind) {
   if (!id) return json(res, 400, { error: '任务编号无效。', code: 'bad_request' });
-  const file = path.join(state.settings.workspaceDir, 'reports', id, kind === 'html' ? 'report.html' : 'report.png');
+  const run = state.runs.find((r) => r.id === id);
+  const dir = runDir(state, id, run);
+  const file = dir ? path.join(dir, kind === 'html' ? 'report.html' : 'report.png') : '';
+  if (!file) return json(res, 404, { error: '报告文件路径无效。', code: 'report_missing' });
   try {
     const data = await fs.readFile(file);
     return text(res, 200, data, kind === 'html' ? MIME['.html'] : MIME['.png']);
@@ -1577,19 +1776,18 @@ async function configureEnv(settings) {
  * ------------------------------------------------------------------ */
 
 const ANALYST_SYSTEM = [
-  '你是一名严谨的中文微信群聊记录分析师。',
+  '你是一名严谨的中文微信群聊分析师兼报告编辑。读者很忙：报告必须有用、好读、有证据，不写正确的废话。',
   '硬性规则：',
-  '1) 只能使用输入材料中出现的「发言人昵称」，严禁使用真实姓名、单位、备注名（例如 W_ 开头的备注）、wxid 或任何输入中没有的名字。',
-  '2) 所有输出必须是简体中文；引用必须逐字摘自原文，不得改写、拼接或编造。',
-  '3) 只输出一个合法 JSON 对象，不要 Markdown 代码块、不要解释文字。',
-  '4) 若材料不足以支撑某项，宁可留空数组或写「材料中未见明确记录」，不得臆测。',
-  '5) 严禁重复：同一句原文引用、同一段证据或高度相似的表述，最多只能出现在一个模块/板块/画像中；为不同板块选用互不重叠的证据，宁可少写也不要复用已用过的引文。',
-  '分析框架（用业内通用结构，不写噱头话术）：',
-  '6) 群级深读用「议题—立场—证据」：点明核心议题、主要立场分歧，每个立场配群内显示名与逐字证据，并梳理关键事件时间线。',
-  '7) 成员画像用「角色—行为—影响」：说明该成员在群中扮演的角色、典型行为模式、对群氛围/决策的影响，须基于其本人真实发言。',
-  '8) 自定义模块尽量输出结构化结论-证据卡：每条结论含 claim（结论）、evidence（数组，每项 source=群内显示名+时间、quote=逐字原文片段）、confidence（高/中/低）；复杂模块可用 framework + dimensions[{name,finding,evidence}]。每条结论至少 1 条可溯源依据，不得编造。',
-  '9) 命名合规优先：本人一律用传入的 selfLabel（可能为空，由引擎推断），其余只用群内显示名，禁止实名/单位/wxid。',
-  '兼容性：若任务只要求纯文本 content 字段，按任务指定的旧 schema 输出即可；结构化字段是加分项，不得因追求结构而破坏任务要求的 JSON 键名。',
+  '1) 只使用输入材料中真实出现的发言人昵称；严禁实名、单位、备注名（如 W_ 开头）、wxid 或输入外的名字。',
+  '2) 全程简体中文；所有 quote/text 引用必须是原文中连续、逐字的一段（8–120 字为宜），不得改写、拼接、用省略号截断后冒充原话。',
+  '3) 只输出一个合法 JSON 对象，不要 Markdown 代码块或解释文字。',
+  '4) 凡判断须有依据：不能确定就少说或写「材料不足以判断」，绝不编造事件、数字、动机、群外热点或用户没说过的话。',
+  '5) 取舍标准是「读者看完能做什么」：围绕当前报告的读者角色与目的，留下能支撑判断或行动的信息；不要为凑结构重复同一句原文、同一段证据或换壳同义表述。',
+  '6) 群级主线用「议题—发起者—推动者—立场—证据」：写清谁提出、谁接话或推动、主要分歧/结论是什么；每条须有可核对的逐字原文，不能只凭发言量推定谁主导。',
+  '7) 成员画像用「角色—行为—影响」，只写材料能支持的 1–3 个鲜明特点，证据不足就少写或不贴标签；低参与成员不做性格推断。',
+  '8) 金句必须有记忆点且附点评：说明它为什么值得记住，不能只是普通寒暄、广告或长段截取。',
+  '9) 专题观察是独立小研究，不是单人发言辑录：每个发现尽量用来自至少 2 位成员的不同证据；若确实只有一个来源，就明说样本局限。',
+  '10) 命名合规：本人一律用传入的 selfLabel（可能为空，由引擎推断）；其余只用群内显示名。',
 ].join('\n');
 
 // 分析风格：只改语气/取向，不注入任何 JSON 结构约束（结构规则由 ANALYST_SYSTEM 负责）。
@@ -1617,7 +1815,20 @@ function normalizeStyle(v) {
 /** 风格前缀 + 固定结构约束；风格在前，保证不破坏“只输出 JSON”规则。 */
 function analystSystem(preset) {
   const prefix = STYLES[normalizeStyle(preset?.style)] || '';
-  return prefix ? prefix + '\n' + ANALYST_SYSTEM : ANALYST_SYSTEM;
+  const role = str(preset?.role, '');
+  const purpose = str(preset?.purpose, '');
+  const brief = (role || purpose || preset?.name)
+    ? [
+        '',
+        '【本次报告的使用场景——这是取舍内容的最高准则】',
+        `报告模板：${str(preset?.name, '群聊分析报告')}`,
+         role ? `读者/角色：${role}` : '',
+         purpose ? `报告目的：${purpose}` : '',
+         str(preset?.adviceFocus, '') ? `专业建议重点：${str(preset.adviceFocus, '')}` : '',
+         '只保留服务于该目的的洞察与行动，不要把每个话题、每个人都平均铺开；如果某项与目的无关，可以简短或省略。',
+      ].filter(Boolean).join('\n')
+    : '';
+  return (prefix ? prefix + '\n' : '') + ANALYST_SYSTEM + brief;
 }
 
 function cap(text, limit = 24000) {
@@ -1720,7 +1931,7 @@ async function callLLM(svc, settings, userText, helpers, run, label, signal) {
       provider,
       model,
       system,
-      messages: [{ role: 'user', content: [{ type: 'text', text: cap(userText, 60000) }] }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: cap(userText, 90000) }] }],
       signal: controller.signal,
       ...(reasoningEffort ? { reasoningEffort } : {}),
     });
@@ -1808,53 +2019,65 @@ function verifyQuotes(quotes, clean, fallbackCount = 8) {
   return out;
 }
 
-// 质检自愈：把「全空画像」用成员在窗口内的真实发言补写成简要画像。
+const QC_PROFILE_FIELDS = ['traits', 'topics', 'quotes', 'oneLiner', 'oneliner', 'role', 'style', 'behavior', 'impact'];
+function isQcPlaceholder(v) {
+  if (v === null || v === undefined) return true;
+  if (Array.isArray(v)) return v.length === 0 || v.every(isQcPlaceholder);
+  if (typeof v === 'object') {
+    const vals = Object.values(v);
+    return vals.length === 0 || vals.every(isQcPlaceholder);
+  }
+  if (typeof v === 'number') return false;
+  const s = String(v).trim().toLowerCase();
+  return !s || ['无', '未知', '暂无', '待补充', '待定', 'n/a', 'none', 'null', 'undefined', '-', '—'].includes(s);
+}
+
+// 质检自愈：只对 qc.py 实际判为 profile_empty 的深度画像，补入完整区间的真实发言计数
+// 与原话引语。与 qc.py 使用同一组字段及 tier=light 排除规则；不改其它成员，
+// 不把 40 条抽样冒充全量，也不推断性格、身份或“以短消息为主”这类无依据结论。
 // 返回本次修复的画像条数；0 表示该检查项无可用修复策略（应由调用方按真失败处理）。
 function repairQCAnalysis(analysis, clean, qcJson, helpers, run) {
-  const badKeys = new Set(
-    (Array.isArray(qcJson?.checks) ? qcJson.checks : [])
-      .filter((c) => c && c.ok === false && (c.severity === 'error' || c.key === 'qc'))
-      .map((c) => str(c.key, ''))
-  );
+  const rawChecks = Array.isArray(qcJson?.checks) ? qcJson.checks : [];
+  const profileCheck = rawChecks.find((c) => c && c.key === 'profile_empty' && c.ok === false);
   let fixed = 0;
-  if (badKeys.has('profile_empty')) {
+  if (profileCheck) {
     const profiles = Array.isArray(analysis?.profiles) ? analysis.profiles : [];
     const byName = new Map();
     for (const m of (Array.isArray(clean?.messages) ? clean.messages : [])) {
-      const n = str(m?.speaker, '');
+      const n = str(m?.speaker, '').trim();
       if (!n) continue;
       if (!byName.has(n)) byName.set(n, []);
-      const arr = byName.get(n);
-      if (arr.length < 40) arr.push(m);
+      byName.get(n).push(m);
     }
-    const fields = ['traits', 'topics', 'quotes', 'oneLiner', 'oneliner', 'role', 'style'];
-    for (const p of profiles) {
+    // 新 QC 返回命中下标；旧版 QC 无 samples 时按同一规则重新定位仍在案的命中项。
+    const hitIndexes = new Set((Array.isArray(profileCheck.samples) ? profileCheck.samples : [])
+      .map((s) => Number(s && s.index)).filter((n) => Number.isInteger(n) && n >= 0));
+    for (let i = 0; i < profiles.length; i++) {
+      const p = profiles[i];
       if (!p || typeof p !== 'object') continue;
-      const empty = fields.every((f) => {
-        const v = p[f];
-        return Array.isArray(v) ? v.length === 0 : !str(v, '').trim();
-      });
-      if (!empty) continue;
+      if (hitIndexes.size && !hitIndexes.has(i)) continue;
+      if (str(p.tier, '').trim().toLowerCase() === 'light') continue;
+      if (!QC_PROFILE_FIELDS.every((f) => isQcPlaceholder(p[f]))) continue;
       const n = str(p.nickname, '');
-      const msgs = byName.get(n) || [];
-      const texts = msgs
+      const allMsgs = byName.get(n) || [];
+      const texts = allMsgs
         .map((m) => str(m.text, '').trim())
         .filter((t) => t && !/^\[(图片|表情|视频|语音|链接|文件|应用消息)\]/.test(t));
-      // 全部来自真实发言的客观描述，不编造性格/单位等信息。
-      p.oneLiner = `本区间发言 ${msgs.length} 条` + (texts.length ? '，以短消息为主' : '');
+      p.oneLiner = `本区间发言 ${allMsgs.length} 条` + (texts.length ? '；以下仅列本人原话，未生成性格或身份标签' : '；本区间仅见非文字消息，未生成推断');
       p.role = '';
       p.traits = [];
       p.style = '';
       p.topics = [];
-      p.quotes = texts.slice(0, 2).map((t) => ({ text: t, speaker: n }));
+      p.quotes = texts.slice(0, 2).map((t) => ({ text: t.slice(0, 160), speaker: n }));
+      p.repaired = 'profile_facts';
       fixed++;
     }
-    if (fixed) helpers.log(run, `质检自愈：为 ${fixed} 位空画像成员补写了基于真实发言的简要画像。`);
+    if (fixed) helpers.log(run, `质检自愈：为 ${fixed} 位 QC 命中的空画像成员补入全量发言计数与本人原话。`);
   }
   return fixed;
 }
 
-async function analyze(clean, preset, settings, svc, helpers, run, signal) {
+async function legacyAnalyze(clean, preset, settings, svc, helpers, run, signal) {
   const degraded = [];
   const messages = Array.isArray(clean.messages) ? clean.messages : [];
   const speakers = Array.isArray(clean.speakers) ? clean.speakers : [];
@@ -2139,6 +2362,1065 @@ async function analyze(clean, preset, settings, svc, helpers, run, signal) {
   return analysis;
 }
 
+/* ==========================================================================
+ * 报告质量核心：可核对证据、全窗口统计、分层画像与有目的的提示词
+ * 设计原则：
+ *   1) 判断必须能落到原文；引语/证据在宿主按 clean.json 逐字核对，模型说了不算。
+ *   2) 报告要有用途：角色 + 目的进入系统提示与每个生成环节，内容取舍服务目的。
+ *   3) 规模再大也要覆盖整个时间窗：等量连续块抽样，不再只取最开始 900 条。
+ *   4) 低参与成员不硬贴标签；金句必须带真正有信息量的点评；宁缺毋滥。
+ * ========================================================================== */
+
+const ANALYSIS_MESSAGE_CAP = 2400;       // 单次送入模型的原文上限（不足则全量）
+const PROFILE_MAX_DEEP = 16;              // 只对最活跃的少数成员做深度画像
+const PROFILE_MESSAGE_SAMPLE = 36;        // 每位画像成员最多抽取的消息条数（全窗口均匀）
+const PROFILE_MIN_BATCH = 20;             // 片段最小长度，避免切得过碎导致上下文丢失/调用爆炸
+const GOLD_QUOTE_MAX = 10;                // 金句墙最多保留条数（宁缺毋滥）
+const THREAD_MAX = 8;                     // 主线最多保留条数
+const MODULE_FINDINGS_MAX = 4;            // 每个自定义模块最多保留的发现条数
+
+function clipReportText(value, max) {
+  const s = str(value, '').replace(/\r?\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  return s.length > max ? s.slice(0, max).trim() : s;
+}
+
+function normalizeNameKey(value) {
+  return str(value, '').replace(/\s+/g, '').replace(/[（）()\[\]【】"'“”·.。，,、\-_：:]/g, '').toLowerCase();
+}
+
+function resolveKnownName(value, names, nameIndex) {
+  const raw = str(value, '').trim();
+  if (!raw) return '';
+  const exact = names.find((n) => n === raw);
+  if (exact) return exact;
+  const key = normalizeNameKey(raw);
+  return key ? (nameIndex.get(key) || '') : '';
+}
+
+function normalizeLabelKey(value) {
+  return str(value, '').toLowerCase().replace(/\s+/g, '').replace(/[0-9一二三四五六七八九十]+[、.．)）]\s*/g, '').replace(/[「」『』"“”《》【】\[\]（）()：:·\-_.。]/g, '');
+}
+
+function rankSpeakers(messages, names) {
+  const counts = new Map(names.map((n) => [n, 0]));
+  for (const m of Array.isArray(messages) ? messages : []) {
+    const n = str(m?.speaker, '').trim();
+    if (n) counts.set(n, (counts.get(n) || 0) + 1);
+  }
+  const total = Array.isArray(messages) ? messages.length : 0;
+  return [...counts.entries()]
+    .filter(([name, count]) => name && count > 0)
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name, 'zh'))
+    .map((x, i) => ({ ...x, share: Math.round((x.count / Math.max(1, total)) * 1000) / 10, rank: i + 1 }));
+}
+
+function computeChatStats(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  const total = list.length;
+  const hours = Array(24).fill(0);
+  const weekdays = Array(7).fill(0); // 周一=0 … 周日=6
+  const dayMap = new Map();
+  const counts = new Map();
+  let firstTime = '';
+  let lastTime = '';
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i] || {};
+    const name = str(m.speaker, '').trim();
+    if (name) counts.set(name, (counts.get(name) || 0) + 1);
+    const time = str(m.time, '').trim();
+    if (time) {
+      if (i === 0 || !firstTime) firstTime = time;
+      lastTime = time;
+    }
+    const mm = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):/.exec(time);
+    if (!mm) continue;
+    const y = Number(mm[1]);
+    const mo = Number(mm[2]);
+    const d = Number(mm[3]);
+    const h = Math.max(0, Math.min(23, Number(mm[4])));
+    const date = `${mm[1]}-${mm[2]}-${mm[3]}`;
+    hours[h]++;
+    const dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+    weekdays[(dow + 6) % 7]++;
+    dayMap.set(date, (dayMap.get(date) || 0) + 1);
+  }
+  const dayKeys = [...dayMap.keys()].sort();
+  let trend;
+  if (dayKeys.length <= 45) {
+    trend = dayKeys.map((d) => ({ label: d.slice(5), count: dayMap.get(d), type: 'day' }));
+  } else {
+    const weeks = new Map();
+    for (const d of dayKeys) {
+      const [y, mo, da] = d.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, mo - 1, da));
+      dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+      const key = dt.toISOString().slice(0, 10);
+      weeks.set(key, (weeks.get(key) || 0) + dayMap.get(d));
+    }
+    trend = [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => ({ label: k.slice(5), count: v, type: 'week' }));
+  }
+  const topSpeakers = [...counts.entries()]
+    .map(([name, count]) => ({ name, count, share: Math.round((count / Math.max(1, total)) * 1000) / 10 }))
+    .sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name, 'zh'))
+    .slice(0, 10);
+  const maxIndex = (arr) => {
+    let idx = 0;
+    for (let i = 1; i < arr.length; i++) if (arr[i] > arr[idx]) idx = i;
+    return idx;
+  };
+  return {
+    total,
+    firstTime,
+    lastTime,
+    daysWithChat: dayKeys.length,
+    avgPerDay: dayKeys.length ? Math.round((total / dayKeys.length) * 10) / 10 : total,
+    hours,
+    weekdays,
+    trend,
+    peakHour: maxIndex(hours),
+    peakWeekday: maxIndex(weekdays),
+    topSpeakers,
+    speakersTotal: counts.size,
+  };
+}
+
+function pickEvenly(arr, n) {
+  const list = Array.isArray(arr) ? arr : [];
+  if (n <= 0 || !list.length) return [];
+  if (list.length <= n) return list.slice();
+  if (n === 1) return [list[Math.floor((list.length - 1) / 2)]];
+  const out = [];
+  let last = -1;
+  for (let i = 0; i < n; i++) {
+    const idx = Math.round((i * (list.length - 1)) / (n - 1));
+    if (idx !== last) out.push(list[idx]);
+    last = idx;
+  }
+  return out;
+}
+
+function buildQuoteIndex(clean) {
+  const out = [];
+  for (const m of Array.isArray(clean?.messages) ? clean.messages : []) {
+    const text = String(m?.text ?? '').trim();
+    const norm = text.replace(/\s+/g, '');
+    if (!norm) continue;
+    out.push({
+      speaker: str(m?.speaker, '群友'),
+      time: str(m?.time, ''),
+      text,
+      norm,
+      // 媒体/链接占位不属于「谁说了什么」的可引用发言。
+      media: /^\[(图片|表情|视频|语音|链接|文件|应用消息|动画表情|位置|名片|音乐|小程序|转账|红包|拍一拍)\]/.test(text),
+    });
+  }
+  return out;
+}
+
+function normQuoteText(value) {
+  return str(value, '')
+    .replace(/\s+/g, '')
+    .replace(/^[“”"'‘’「」『』《》【】]+/, '')
+    .replace(/[“”"'‘’「」『』《》【】]+$/, '')
+    .replace(/[。．.!！?？…,，;；、]+$/, '');
+}
+
+function originalSliceForNorm(hit, target) {
+  let norm = '';
+  const map = [];
+  for (let i = 0; i < hit.text.length; i++) {
+    const ch = hit.text[i];
+    if (/\s/.test(ch)) continue;
+    norm += ch;
+    map.push(i);
+  }
+  const pos = norm.indexOf(target);
+  if (pos < 0) return '';
+  const end = map[pos + target.length - 1];
+  if (end === undefined) return '';
+  return hit.text.slice(map[pos], end + 1).trim();
+}
+
+// 在 clean.json 原文里核对一段话：返回实际消息的昵称/时间/原样片段；找不到即拒绝。
+function findVerifiedQuote(index, rawText, hintSpeaker) {
+  const target = normQuoteText(rawText);
+  if (target.length < 4 || target.length > 320) return null;
+  const hits = index.filter((it) => !it.media && it.norm.includes(target));
+  if (!hits.length) return null;
+  let hit = null;
+  const hintKey = normalizeNameKey(hintSpeaker);
+  if (hintKey) {
+    hit = hits.find((it) => normalizeNameKey(it.speaker) === hintKey)
+      || hits.find((it) => normalizeNameKey(it.speaker).includes(hintKey) || hintKey.includes(normalizeNameKey(it.speaker)));
+  }
+  hit = hit || hits[0];
+  const quote = originalSliceForNorm(hit, target);
+  if (!quote || normQuoteText(quote).length < 4) return null;
+  return { hit, target: quote.replace(/\s+/g, ''), quote };
+}
+
+// 统一核对结论证据（模块/主线/画像）。
+function verifyEvidence(rawList, index, opts = {}) {
+  const max = opts.max ?? 2;
+  const minLen = opts.minLen ?? 6;
+  const maxLen = opts.maxLen ?? 240;
+  const seen = opts.seen || new Set();
+  const out = [];
+  for (const raw of Array.isArray(rawList) ? rawList : []) {
+    if (out.length >= max) break;
+    let text = '';
+    let hint = '';
+    if (typeof raw === 'string') {
+      text = raw;
+    } else if (raw && typeof raw === 'object') {
+      text = str(raw.quote, '') || str(raw.text, '') || str(raw.evidence, '');
+      hint = str(raw.speaker, '') || str(raw.source, '') || str(raw.name, '') || str(raw.author, '');
+    }
+    const found = findVerifiedQuote(index, text, hint);
+    if (!found) continue;
+    if (found.target.length < minLen || found.target.length > maxLen) continue;
+    if (seen.has(found.target)) continue;
+    seen.add(found.target);
+    out.push({ speaker: found.hit.speaker, time: found.hit.time, quote: found.quote });
+  }
+  return out;
+}
+
+// 金句：原话必须逐字核对通过，且必须有非空、非复述的点评；不再用「最长消息」冒充金句。
+function verifyGoldQuotes(rawList, index, limit) {
+  const out = [];
+  const seen = new Set();
+  let dropped = 0;
+  for (const raw of Array.isArray(rawList) ? rawList : []) {
+    if (out.length >= limit) break;
+    if (!raw || typeof raw !== 'object') { dropped++; continue; }
+    const text = str(raw.text, '') || str(raw.quote, '');
+    const hint = str(raw.speaker, '');
+    const comment = clipReportText(raw.comment || raw.reason || raw.note || raw.remark || '', 120);
+    const found = findVerifiedQuote(index, text, hint);
+    if (!found || found.target.length < 6 || found.target.length > 140) { dropped++; continue; }
+    const cNorm = comment.replace(/\s+/g, '').replace(/[。！!，,、；;：:“”"'‘’]/g, '');
+    const genericComment = /^(?:这?句?(?:话)?(?:很|太|真|确实|实在|非常|好)?(?:经典|搞笑|好笑|有道理|说得对|说得好|对|绝了|精辟|真实|戳心|一针见血|总结到位|笑死|好笑|有意思|不错|牛)(?:啊|了|的|呀|哈|呢|吧)*)$/.test(cNorm);
+    if (comment.length < 6 || cNorm === found.target || genericComment) { dropped++; continue; }
+    if (cNorm.includes(found.target) && cNorm.length - found.target.length < 8) { dropped++; continue; }
+    if (seen.has(found.target)) { dropped++; continue; }
+    seen.add(found.target);
+    out.push({ text: found.quote, speaker: found.hit.speaker, time: found.hit.time, comment });
+  }
+  return { quotes: out, dropped };
+}
+
+function collectLinkItems(messages) {
+  const out = [];
+  const seen = new Set();
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (str(m?.type, '') !== 'link') continue;
+    const original = str(m?.text, '').trim();
+    const title = clipReportText(original.replace(/^\[链接\]\s*/, ''), 140);
+    if (!title || seen.has(title)) continue;
+    seen.add(title);
+    out.push({ title, speaker: str(m?.speaker, '群友'), time: str(m?.time, '') });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
+function normLinkTitle(value) {
+  return str(value, '')
+    .replace(/^\[链接\]\s*/, '')
+    .replace(/\s+/g, '')
+    .replace(/[“”"'‘’「」『』《》【】（）()·.,，。!！?？:：;；~～\-—_]/g, '')
+    .toLowerCase();
+}
+
+function normalizeLinkFocus(rawList, linkItems) {
+  const out = [];
+  for (const raw of Array.isArray(rawList) ? rawList : []) {
+    if (out.length >= 3) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const topic = clipReportText(raw.topic || raw.theme || '', 40);
+    const summary = clipReportText(raw.summary || raw.insight || raw.focus || '', 220);
+    if (!topic || !summary) continue;
+    const exList = Array.isArray(raw.examples) ? raw.examples : (Array.isArray(raw.titles) ? raw.titles : []);
+    const links = [];
+    const seen = new Set();
+    for (const ex of exList) {
+      const en = normLinkTitle(typeof ex === 'string' ? ex : (ex?.title || ex?.quote || ''));
+      if (en.length < 3) continue;
+      const hit = linkItems.find((l) => {
+        const tn = normLinkTitle(l.title);
+        return !!tn && (tn === en || tn.includes(en) || (en.length >= 4 && en.includes(tn)));
+      });
+      if (!hit) continue;
+      const key = normLinkTitle(hit.title);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      links.push({ title: hit.title, speaker: hit.speaker, time: hit.time });
+    }
+    if (!links.length) continue; // 对不上真实链接的「观察」一律不进入报告
+    out.push({ topic, summary, links });
+  }
+  return out;
+}
+
+function normalizeGroupDeep(rawObj, ctx) {
+  const { index, names, nameIndex, threadMax, quoteLimit, linkItems } = ctx;
+  const obj = rawObj && typeof rawObj === 'object' ? rawObj : {};
+  const threads = [];
+  let droppedThreads = 0;
+  const rawThreads = Array.isArray(obj.mainThreads) ? obj.mainThreads : [];
+  for (const raw of rawThreads) {
+    if (threads.length >= threadMax) break;
+    if (!raw || typeof raw !== 'object') { droppedThreads++; continue; }
+    const title = clipReportText(raw.title || raw.topic || '', 60);
+    const summary = clipReportText(raw.summary || raw.takeaway || raw.content || '', 260);
+    const evidence = verifyEvidence(raw.evidence, index, { max: 2, minLen: 6, maxLen: 240 });
+    if (!title || !summary || !evidence.length) { droppedThreads++; continue; }
+    // 推断提出者/推动者时按消息真实时间取最早可见发言，并汇集不同发言人，不再简单把 evidence[0] 当提出者。
+    const byTime = evidence.slice().sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+    let proposer = resolveKnownName(raw.proposer || raw.proposedBy || raw.originator || raw.raiser || '', names, nameIndex);
+    let proposerInferred = false;
+    // 提出者必须能被证据里的真实发言人支撑；模型写了一个对不上证据的名字时，
+    // 退回证据中排在前面的发言人，并把该归因标记为推断，报告据此措辞“最早可见回应者”。
+    if (!proposer || !evidence.some((e) => e.speaker === proposer)) {
+      proposer = byTime[0].speaker;
+      proposerInferred = true;
+    }
+    let leaders = [];
+    for (const l of Array.isArray(raw.leaders) ? raw.leaders : []) {
+      const nm = resolveKnownName(typeof l === 'string' ? l : (l?.name || l?.nickname || ''), names, nameIndex);
+      if (nm && !leaders.includes(nm)) leaders.push(nm);
+    }
+    let leadersInferred = false;
+    if (!leaders.length) {
+      // 只有证据里实际接话/回应的其他发言人才作为推动者候选；不凭发言总量推定主导。
+      for (const e of byTime) {
+        if (e.speaker && !leaders.includes(e.speaker) && leaders.length < 3) leaders.push(e.speaker);
+      }
+      if (!leaders.length) leaders = [proposer];
+      leadersInferred = true;
+    }
+    const stance = clipReportText(raw.stance || raw.stanceSummary || '', 140);
+    threads.push({ title, proposer, proposerInferred, leaders, leadersInferred, summary, stance, evidence });
+  }
+  const gold = verifyGoldQuotes(obj.quotes, index, quoteLimit);
+  const linkFocus = normalizeLinkFocus(obj.linkFocus || obj.linkTopics || [], linkItems);
+  const headline = clipReportText(obj.headline || obj.takeaway || obj.oneLiner || '', 60);
+  const dynamics = clipReportText(obj.dynamics || '', 180);
+  let summary = clipReportText(obj.summary || obj.overview || '', 600);
+  let summaryInferred = false;
+  if (!summary) {
+    summaryInferred = true;
+    if (headline) summary = headline;
+    else if (threads.length) summary = `${threads[0].title}：${threads[0].summary}`;
+    else summary = '本次群级深读未返回有效综述。';
+  }
+  return {
+    groupDeep: {
+      headline: headline || threads[0]?.title || '群聊要点',
+      summary,
+      summaryInferred,
+      mainThreads: threads,
+      quotes: gold.quotes,
+      linkFocus,
+      dynamics,
+      timeline: [],
+    },
+    dropped: {
+      threads: droppedThreads,
+      quotes: gold.dropped,
+      linkFocus: Math.max(0, (Array.isArray(obj.linkFocus) ? obj.linkFocus.length : 0) - linkFocus.length),
+    },
+  };
+}
+
+function compactOverview(partials, maxChars = 50000) {
+  const valid = (Array.isArray(partials) ? partials : []).filter((p) => p && typeof p === 'object' && !p.__error);
+  if (!valid.length) return [];
+  const per = Math.max(150, Math.floor(maxChars / valid.length));
+  let topicSlots = 4, quoteSlots = 3, maxTitle = 36, maxSummary = 90, maxEv = 64, maxQuote = 64, maxNotes = 70;
+  if (per < 1100) { topicSlots = 3; quoteSlots = 2; maxTitle = 28; maxSummary = 72; maxEv = 48; maxQuote = 52; maxNotes = 50; }
+  if (per < 700) { topicSlots = 2; quoteSlots = 1; maxTitle = 22; maxSummary = 50; maxEv = 36; maxQuote = 40; maxNotes = 36; }
+  if (per < 380) { topicSlots = 1; quoteSlots = 1; maxTitle = 18; maxSummary = 36; maxEv = 28; maxQuote = 32; maxNotes = 24; }
+  return valid.map((p, i) => {
+    const topics = (Array.isArray(p.topics) ? p.topics : []).slice(0, topicSlots).map((t) => ({
+      title: clipReportText(t?.title || t?.topic || '', maxTitle),
+      summary: clipReportText(t?.summary || t?.detail || '', maxSummary),
+      evidence: (Array.isArray(t?.evidence) ? t.evidence : []).slice(0, 1).map((e) => clipReportText(typeof e === 'string' ? e : (e?.quote || e?.text || ''), maxEv)).filter(Boolean),
+    })).filter((t) => t.title || t.summary);
+    const quotes = (Array.isArray(p.quotes) ? p.quotes : []).slice(0, quoteSlots).map((q) => ({
+      text: clipReportText(q?.text || q?.quote || '', maxQuote),
+      speaker: clipReportText(q?.speaker || '', 30),
+    })).filter((q) => q.text);
+    return { i: i + 1, t: topics, q: quotes, n: clipReportText(p.notes || p.note || '', maxNotes) };
+  }).filter((x) => x.t.length || x.q.length || x.n);
+}
+
+function makeLightFactualProfile(name, activity, reason) {
+  const share = Number(activity.share || 0).toFixed(1).replace(/\.0$/, '');
+  const notes = reason === 'deep_missing'
+    ? '画像模型未返回结果，仅保留客观参与记录。'
+    : '未进入本期深度画像范围（发言未达门槛或超出画像名额），仅保留客观参与记录，不贴性格或角色标签。';
+  return {
+    nickname: name,
+    // 缺失画像的成员本来就是达到门槛的活跃成员，保留其 core/active 层级；
+    // 只有未达门槛、或明确为 light 的成员才归入轻量记录。
+    tier: reason === 'deep_missing'
+      ? (activity.tier === 'core' || activity.tier === 'active' ? activity.tier : 'active')
+      : 'light',
+    // deep_missing = 达到深度画像门槛但模型失败/无合格原话；no_evidence = 本来就未达门槛。
+    // 报告必须区分这两者，不能把活跃成员的画像缺失写成“低参与成员”。
+    evidenceStatus: reason === 'deep_missing' ? 'deep_missing' : 'no_evidence',
+    statusNote: notes,
+    oneLiner: `本期发言 ${activity.count} 条（占 ${share}%）；${notes}`,
+    role: '',
+    behavior: '',
+    impact: '',
+    traits: [],
+    style: '',
+    topics: [],
+    quotes: [],
+    activity: { ...activity, tier: 'light' },
+  };
+}
+
+function acceptDeepProfile(raw, canonical, index) {
+  if (!raw || typeof raw !== 'object') return null;
+  const oneLiner = clipReportText(raw.oneLiner ?? raw.oneliner ?? raw.summary ?? raw.tagline ?? '', 80);
+  const role = clipReportText(raw.role || '', 30);
+  const behavior = clipReportText(raw.behavior || '', 120);
+  const impact = clipReportText(raw.impact || '', 100);
+  const style = clipReportText(raw.style || '', 24);
+  const uniqStrings = (arr, max, len) => {
+    const out = [];
+    const seen = new Set();
+    for (const x of Array.isArray(arr) ? arr : []) {
+      const t = clipReportText(typeof x === 'string' ? x : (x?.name || x?.text || ''), len);
+      const k = t.replace(/\s+/g, '');
+      if (!t || seen.has(k)) continue;
+      seen.add(k);
+      out.push(t);
+      if (out.length >= max) break;
+    }
+    return out;
+  };
+  const traits = uniqStrings(raw.traits, 4, 16);
+  const topics = uniqStrings(raw.topics, 4, 18);
+  const hasSubstance = !!(oneLiner || role || behavior || impact || style || traits.length || topics.length);
+  if (!hasSubstance) return null;
+  const verified = verifyEvidence(raw.quotes, index, { max: 8, minLen: 6, maxLen: 180 });
+  const quotes = verified
+    .filter((q) => q.speaker === canonical)
+    .slice(0, 2)
+    .map((q) => ({ text: q.quote, speaker: q.speaker, time: q.time }));
+  // 没有一条能回查、且署名为本人的直接引语，就不给深度画像（改用客观参与事实），
+  // 避免出现“发言很少、标签很多、零论据”的成员卡。
+  if (!quotes.length) return null;
+  return { nickname: canonical, oneLiner, role, behavior, impact, traits, style, topics, quotes };
+}
+
+function dedupeAnalysisEvidence(analysis) {
+  const seen = new Set();
+  const take = (text) => {
+    const k = normQuoteText(text);
+    if (k.length < 4 || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  };
+  const removed = { threads: 0, goldQuotes: 0, moduleFindings: 0 };
+  const gd = analysis?.groupDeep;
+  if (gd && Array.isArray(gd.mainThreads)) {
+    const kept = [];
+    for (const t of gd.mainThreads) {
+      const ev = (Array.isArray(t.evidence) ? t.evidence : []).filter((e) => take(e?.quote));
+      if (ev.length) { t.evidence = ev; kept.push(t); }
+      else removed.threads++;
+    }
+    gd.mainThreads = kept;
+  }
+  if (gd && Array.isArray(gd.quotes)) {
+    const before = gd.quotes.length;
+    gd.quotes = gd.quotes.filter((q) => take(q.text));
+    removed.goldQuotes += before - gd.quotes.length;
+  }
+  for (const mod of Array.isArray(analysis?.modules) ? analysis.modules : []) {
+    if (!Array.isArray(mod.findings)) continue;
+    const had = mod.findings.length;
+    mod.findings = mod.findings.filter((f) => {
+      const ev = (Array.isArray(f.evidence) ? f.evidence : []).filter((e) => take(e?.quote));
+      if (!ev.length) return false;
+      f.evidence = ev;
+      return true;
+    });
+    removed.moduleFindings += had - mod.findings.length;
+    if (had > 0 && !mod.findings.length) mod.evidenceDeduped = true;
+  }
+  // 画像的引语是“这个判断为何成立”的直接论据，不与主线/金句/专题做互斥去重：
+  // 同一句本人原话可能既是金句又是画像依据；若在这里删空，画像会变成无依据的标签。
+  // 画像内部的重复已在 acceptDeepProfile 中按本人、按条数收敛。
+  return removed;
+}
+
+/* ------------------------------------------------------------------ *
+ * 专业建议：面向报告角色与目的、由真实统计/结论/原文支撑的行动方案
+ * ------------------------------------------------------------------ */
+
+const RECOMMENDATION_MAX = 4;
+
+function charLength(value) {
+  return [...String(value ?? '')].length;
+}
+
+/** 纯粹的口号/通用套话（加上具体对象、时机、动作或判据后不会被误伤）。 */
+function isGenericAdviceText(value) {
+  const norm = String(value || '').replace(/[\s，,。.!！?？、；;：:]+/g, '');
+  if (!norm) return true;
+  return /^(?:(?:请|建议|需要|要|可以|尽量|多多|积极|主动|持续|进一步|加强|提高|提升|增强|促进|增加|改善|重视|注重|营造|保持|维护|鼓励)(?:群内|群里|群友|成员|大家|日常|平时|更多|彼此|之间|良好|积极|有效|整体|团队)*(?:沟通|互动|交流|参与|活跃|活跃度|氛围|讨论|关系|粘性|凝聚力|反馈|分享|表达|联系|温度|内容质量|质量|管理|运营)(?:，?(?:多|积极|主动|多多|及时|加强)(?:沟通|互动|交流|参与|发言|分享|反馈))*)+$/.test(norm);
+}
+
+/** 从已回查通过的正文证据中收集供建议引用的原话库（不改写、不新增假引语）。 */
+function collectRecommendationEvidence(analysis) {
+  const out = [];
+  const seen = new Set();
+  const add = (speaker, quote) => {
+    const text = clipReportText(quote || '', 220);
+    const key = normQuoteText(text);
+    if (key.length < 6 || seen.has(key)) return;
+    seen.add(key);
+    out.push({ speaker: str(speaker, ''), quote: text });
+  };
+  const gd = analysis?.groupDeep;
+  if (gd && typeof gd === 'object') {
+    for (const t of Array.isArray(gd.mainThreads) ? gd.mainThreads : []) {
+      for (const e of Array.isArray(t?.evidence) ? t.evidence : []) add(e?.speaker, e?.quote);
+    }
+    for (const q of Array.isArray(gd.quotes) ? gd.quotes : []) add(q?.speaker, q?.text);
+  }
+  for (const m of Array.isArray(analysis?.modules) ? analysis.modules : []) {
+    for (const f of Array.isArray(m?.findings) ? m.findings : []) {
+      for (const e of Array.isArray(f?.evidence) ? f.evidence : []) add(e?.speaker, e?.quote);
+    }
+  }
+  for (const p of Array.isArray(analysis?.profiles) ? analysis.profiles : []) {
+    for (const q of Array.isArray(p?.quotes) ? p.quotes : []) add(q?.speaker ?? p?.nickname, q?.text ?? q?.quote);
+  }
+  return out.slice(0, 36);
+}
+
+function buildRecommendationPrompt(analysis, preset, stats, evidencePool, feedback) {
+  const gd = analysis?.groupDeep || {};
+  const context = {
+    template: {
+      name: str(preset?.name, ''), role: str(preset?.role, ''), purpose: str(preset?.purpose, ''),
+      description: str(preset?.description, ''),
+      adviceFocus: str(preset?.adviceFocus, '') || `围绕报告目的，为「${str(preset?.role, '读者')}」给出能直接采用的下一步行动。`,
+    },
+    reportFindings: {
+      headline: str(gd.headline, ''),
+      summary: str(gd.summary, ''),
+      dynamics: str(gd.dynamics, ''),
+      mainThreads: (Array.isArray(gd.mainThreads) ? gd.mainThreads : []).map((t) => ({
+        title: t.title, proposer: t.proposer, leaders: t.leaders, summary: t.summary, stance: t.stance,
+      })),
+      goldQuotes: (Array.isArray(gd.quotes) ? gd.quotes : []).map((q) => ({ speaker: q.speaker, text: q.text, comment: q.comment })),
+      linkFocus: Array.isArray(gd.linkFocus) ? gd.linkFocus : [],
+      modules: (Array.isArray(analysis?.modules) ? analysis.modules : []).map((m) => ({
+        label: m.label, summary: m.summary || m.content,
+        findings: (Array.isArray(m.findings) ? m.findings : []).map((f) => ({ claim: f.claim, action: f.action || '' })),
+      })),
+      profiles: (Array.isArray(analysis?.profiles) ? analysis.profiles : [])
+        .filter((p) => p?.tier !== 'light' && (p?.oneLiner || p?.role))
+        .map((p) => ({ nickname: p.nickname, oneLiner: p.oneLiner || '', role: p.role || '' })),
+    },
+  };
+  return [
+    '你是这份群聊分析报告的资深行动顾问。请只输出一个合法 JSON 对象，为报告新增独立的「专业建议」板块。',
+    '这不是重复分析结论，也不是泛泛的社群运营口号；读者读完必须知道「针对哪个真实现象、凭什么、我具体该怎么做、做到什么算有效」。',
+    `本次报告角色：${str(preset?.role, '群成员')}；报告目的：${str(preset?.purpose, '读懂本群')}。`,
+    `本模板明确要求的建议重点：${context.template.adviceFocus}`,
+    '',
+    '输出格式：',
+    '{"recommendations":[{"priority":"高|中|低","title":"≤24字：行动主题，不写泛泛口号","phenomenon":"≤90字：只写本报告数据/结论中确实存在的具体现象或问题（谁、在什么场景、发生什么）","basis":"≤150字：说明依据——引用本报告统计数字或结论，解释这个现象为什么需要处理/为何会导向下面的动作","actions":["≤90字：具体做法 1（谁、何时/什么触发条件、在哪里、做什么或说什么）","≤90字：具体做法 2（可直接照做的步骤、话术、材料或分工）","可选：具体做法 3"],"evidence":[{"speaker":"群昵称","quote":"原话池中的逐字原文"}],"success":"≤70字：可观察的效果判据或复盘时间点，例如看哪项回应/人数/完成信号，而不是空泛的“氛围更好”"}]}',
+    '',
+    '写建议的硬规则：',
+    '1) 围绕上面的角色、目的和「建议重点」给 2–4 条不同优先级的建议，至少 1 条、最多 4 条；宁少勿凑，不要每条都写成同一个套子。必须给出真正能帮该角色推进事情的动作。',
+    '2) phenomenon 必须来自 <report> 的现象/统计；basis 必须把它与下面 actions 连起来，所有数字、比例、时间只能用 <stats> 或正文里的，不能编造。若材料不足以支持某建议，直接不写。',
+    '3) actions 至少 2 步，至少包含明确的对象与执行方式：发在哪里/给谁发、日期或触发时机、可直接采用的话术/清单/分工/核实步骤；不要只写“加强互动、保持沟通、鼓励参与、营造氛围、提升质量、定期复盘”这类通用话术。',
+    '4) evidence 每条建议 1–2 句，必须从 <evidence_pool> 原样复制 speaker 和 quote（逐字、连续、不改写、不拼接、不省略）；它用于支撑前面的判断，不能拿一条无关原话硬配。若原话池为空才可留空。',
+    '5) success 必须给出读者能实际检查的信号或时间点，与 actions 对应；不要写“增强凝聚力”之类无判据的话。',
+    '6) 语气可以顺承本模板风格，但建议必须务实、克制、尊重群成员；不臆测私情、健康、身份，不编造群外热点，不建议骚扰式私信、操控或不当曝光。',
+    '7) 禁止出现「口径与质检」「系统提示」「JSON」「QC」等内部流程词；称呼只用输入中的群昵称（本人由引擎标注），不写实名、单位、备注或 wxid。',
+    ...(feedback ? ['', `上一次输出未被采用：${feedback}。请据此修正后重新输出完整 JSON。`] : []),
+    '',
+    '<stats>', JSON.stringify(stats), '</stats>',
+    '<report>', JSON.stringify(context.reportFindings).slice(0, 26000), '</report>',
+    `<evidence_pool>（共 ${evidencePool.length} 条，按此原样引用）`, JSON.stringify(evidencePool).slice(0, 16000), '</evidence_pool>',
+  ].join('\n');
+}
+
+function normalizeRecommendations(rawObj, index, opts = {}) {
+  const rawList = Array.isArray(rawObj) ? rawObj
+    : (Array.isArray(rawObj?.recommendations) ? rawObj.recommendations
+      : (Array.isArray(rawObj?.items) ? rawObj.items : []));
+  const issues = [];
+  const items = [];
+  const seenTitles = new Set();
+  let dropped = 0;
+  const evidenceAvailable = Number(opts.evidenceAvailable || 0) > 0;
+  for (let i = 0; i < rawList.length && items.length < RECOMMENDATION_MAX; i++) {
+    const raw = rawList[i];
+    const reject = (why) => { dropped++; if (issues.length < 8) issues.push(`第${i + 1}条：${why}`); };
+    if (!raw || typeof raw !== 'object') { reject('不是对象'); continue; }
+    const title = clipReportText(raw.title || raw.topic || raw.name || '', 48);
+    const phenomenon = clipReportText(raw.phenomenon || raw.issue || raw.problem || raw.target || '', 180);
+    const basis = clipReportText(raw.basis || raw.reason || raw.evidenceSummary || raw.rationale || '', 300);
+    const pRaw = str(raw.priority, '中').trim().toLowerCase();
+    const priority = /^(high|p0|p1|高|高优先|优先|紧急)$/.test(pRaw) ? '高'
+      : /^(low|p3|低|较低|长期|低优先)$/.test(pRaw) ? '低' : '中';
+    const actionsRaw = Array.isArray(raw.actions) ? raw.actions
+      : (Array.isArray(raw.steps) ? raw.steps : (raw.action ? [raw.action] : []));
+    const actions = [];
+    for (const a of actionsRaw) {
+      const t = clipReportText(typeof a === 'string' ? a : (a?.text || a?.action || a?.detail || ''), 150);
+      if (t && !actions.some((x) => x.replace(/\s+/g, '') === t.replace(/\s+/g, ''))) actions.push(t);
+      if (actions.length >= 4) break;
+    }
+    const success = clipReportText(raw.success || raw.successCriteria || raw.successMeasure || raw.measure || raw.signal || raw.kpi || '', 120);
+    if (charLength(title) < 4) { reject('缺少具体的行动标题'); continue; }
+    if (charLength(phenomenon) < 8) { reject('缺少针对的具体现象'); continue; }
+    if (charLength(basis) < 16) { reject('缺少结合报告数据/结论的依据'); continue; }
+    if (actions.length < 2) { reject('至少需要 2 个具体行动步骤'); continue; }
+    if (actions.some((a) => charLength(a) < 10)) { reject('行动步骤过于简短空泛'); continue; }
+    if (charLength(success) < 6) { reject('缺少可观察的完成/效果判据'); continue; }
+    const allText = [title, phenomenon, basis, ...actions, success].join(' ');
+    if (/口径与质检|系统提示|未返回可解析|undefined|null|\[object Object\]/.test(allText)) { reject('含内部流程词或占位符'); continue; }
+    if ([title, phenomenon, basis, ...actions, success].some(isGenericAdviceText)) { reject('存在通用空话，未落到具体动作'); continue; }
+    const evidence = verifyEvidence(raw.evidence, index, { max: 2, minLen: 6, maxLen: 240 });
+    if (evidenceAvailable && !evidence.length) { reject('缺少能在原文中逐字核对的证据'); continue; }
+    const tk = title.replace(/\s+/g, '');
+    if (seenTitles.has(tk)) { reject('标题重复'); continue; }
+    seenTitles.add(tk);
+    items.push({ id: `rec-${items.length + 1}`, priority, title, phenomenon, basis, actions, evidence, success });
+  }
+  if (!rawList.length) issues.push('未返回任何建议');
+  return { items, dropped, issues };
+}
+
+async function generateRecommendations(analysis, preset, settings, svc, helpers, run, signal, index) {
+  const evidencePool = collectRecommendationEvidence(analysis);
+  let feedback = '';
+  let lastErr = '';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const prompt = buildRecommendationPrompt(analysis, preset, analysis.stats || {}, evidencePool, feedback);
+      helpers.log(run, `开始生成专业建议（第 ${attempt}/2 次；围绕「${str(preset?.role, '读者')}」的报告目的，可用原话池 ${evidencePool.length} 条）…`);
+      const rawText = await callLLM(svc, settings, prompt, helpers, run, `专业建议·第${attempt}次`, signal);
+      const obj = parseLoose(rawText);
+      if (!obj || typeof obj !== 'object') {
+        lastErr = '模型未返回可解析的专业建议 JSON';
+        feedback = '必须只返回一个含 recommendations 数组的合法 JSON 对象';
+        helpers.log(run, `专业建议第 ${attempt} 次无效：${lastErr}`);
+        continue;
+      }
+      const norm = normalizeRecommendations(obj, index, { evidenceAvailable: evidencePool.length });
+      if (norm.items.length) {
+        analysis.recommendations = norm.items;
+        analysis.recommendationFocus = str(preset?.adviceFocus, '');
+        helpers.log(run, `专业建议完成：保留 ${norm.items.length} 条可执行建议（${norm.items.map((x) => `${x.priority}·${x.title}`).join('；')}）。`);
+        if (norm.dropped) helpers.log(run, `专业建议质量门槛剔除 ${norm.dropped} 条：${norm.issues.slice(0, 4).join('；')}`);
+        return;
+      }
+      lastErr = norm.issues.slice(0, 4).join('；') || '未返回合格建议';
+      feedback = lastErr;
+      helpers.log(run, `专业建议第 ${attempt} 次未通过质量门槛：${lastErr}`);
+    } catch (e) {
+      if (isAbort(e) || signal?.aborted) throw e;
+      lastErr = shortText(e?.message || e, 220);
+      feedback = '模型调用未成功，请返回完整、结构正确的建议';
+      helpers.log(run, `专业建议第 ${attempt} 次生成失败：${lastErr}`);
+    }
+  }
+  throw new Error(`专业建议生成失败：${lastErr || '模型未返回符合要求的建议'}。为避免交付没有实用建议的报告，本次未完成。`);
+}
+
+async function analyze(clean, preset, settings, svc, helpers, run, signal) {
+  const degraded = [];
+  const messages = Array.isArray(clean.messages) ? clean.messages : [];
+  const speakers = Array.isArray(clean.speakers) ? clean.speakers : [];
+  const names = [...new Set([
+    ...speakers.map((s) => str(s?.name, '').trim()),
+    ...messages.map((m) => str(m?.speaker, '').trim()),
+  ].filter(Boolean))];
+  const model = { provider: settings.provider, model: settings.model };
+  const stats = computeChatStats(messages);
+  const ranking = rankSpeakers(messages, names);
+  const index = buildQuoteIndex(clean);
+  const linkItems = collectLinkItems(messages);
+  const nameIndex = new Map();
+  for (const n of names) {
+    const k = normalizeNameKey(n);
+    if (k && !nameIndex.has(k)) nameIndex.set(k, n);
+  }
+  const analysis = {
+    schema: 'wa-analysis/v1',
+    generatedAt: nowIso(),
+    model,
+    presetContext: { name: str(preset?.name, ''), role: str(preset?.role, ''), purpose: str(preset?.purpose, ''), adviceFocus: str(preset?.adviceFocus, ''), description: str(preset?.description, '') },
+    stats,
+    sample: null,
+    profiles: [],
+    groupDeep: { headline: '', summary: '', mainThreads: [], quotes: [], linkFocus: [], dynamics: '', timeline: [] },
+    modules: [],
+    // 报告最后一块「专业建议」：由宿主回查原文，独立于各分析模块生成。
+    recommendations: [],
+    // structured 为旧报告兼容字段；新报告直接读取各模块 findings / 主线 / quotes。
+    structured: {},
+    degraded,
+  };
+
+  // 覆盖整个时间窗的抽样：切成 ceil(N/cap) 个连续时段，每段取居中的连续对话块，保留上下文。
+  let sampleMessages;
+  if (messages.length <= ANALYSIS_MESSAGE_CAP) {
+    sampleMessages = messages.slice();
+  } else {
+    sampleMessages = [];
+    const blockCount = Math.ceil(messages.length / ANALYSIS_MESSAGE_CAP);
+    const per = Math.floor(ANALYSIS_MESSAGE_CAP / blockCount);
+    for (let b = 0; b < blockCount; b++) {
+      const s = Math.floor((b * messages.length) / blockCount);
+      const e = Math.floor(((b + 1) * messages.length) / blockCount);
+      const size = Math.min(per, e - s);
+      const start = s + Math.floor((e - s - size) / 2);
+      sampleMessages.push(...messages.slice(start, start + size));
+    }
+  }
+  // 设置面板与宿主共用同一合法区间（20–1000）：不再静默把较小的设置改大。
+  const batchSize = intOf(settings.batchSize, 60, PROFILE_MIN_BATCH, 1000);
+  const parts = chunks(sampleMessages, batchSize);
+  const sampleInfo = {
+    total: messages.length,
+    analyzed: sampleMessages.length,
+    batches: parts.length,
+    batchSize,
+    strategy: messages.length <= ANALYSIS_MESSAGE_CAP ? '全量分析' : '分时区等量抽样：每段取居中连续对话块，保留上下文并覆盖整个时间窗',
+  };
+  analysis.sample = sampleInfo;
+  helpers.log(run, `开始分析：全窗口 ${messages.length} 条消息 / ${names.length} 位发言人；本次有效分析 ${sampleInfo.analyzed} 条（${sampleInfo.strategy}），分 ${parts.length} 个片段（每段≤${batchSize} 条）。`);
+  run.stage = '正在分析聊天内容';
+  run.progress = 38;
+  await helpers.persist();
+
+  const rethrowIfAbort = (e) => { if (isAbort(e) || signal?.aborted) throw e; };
+  const threadLimit = Math.max(3, Math.min(intOf(settings.threadTarget, 8, 1, 50), THREAD_MAX));
+  const goldLimit = Math.max(3, Math.min(intOf(settings.quoteTarget, 10, 1, 100), GOLD_QUOTE_MAX));
+  const parallelStart = Date.now();
+  helpers.log(run, '阶段1（片段概览）与成员画像并行启动（2 路）；概览就绪后群级深读与自定义模块并行接续，证据统一回查原文。');
+
+  // 1) 片段概览（并行）
+  const partialsTask = mapLimit(parts, settings.concurrency, async (part, idx) => {
+    const first = str(part[0]?.time, '');
+    const last = str(part[part.length - 1]?.time, '');
+    const prompt = [
+      `你是群聊片段分析员。请阅读第 ${idx + 1}/${parts.length} 段聊天记录（${part.length} 条，${first || '时间未标注'} 至 ${last || '时间未标注'}）。`,
+      '只提取本段真实、有信息量的内容，不评价整群，不编造。输出严格 JSON：',
+      '{"topics":[{"title":"≤12字","summary":"≤70字：谁在讨论什么、进展/分歧/结果","evidence":["逐字原文摘录，≤64字"]}],"quotes":[{"text":"逐字原文摘录","speaker":"昵称"}],"notes":"≤55字：仅记录氛围、冲突、链接/资源线索；没有就空串"}',
+      'topics 最多 4 条，每条 1–2 条 evidence；quotes 最多 3 条，只收有观点/情绪/梗的原话；宁缺毋滥。',
+      'evidence 与 quotes.text 必须逐字、连续摘自消息正文，不能引用“[图片]”等占位；speaker 用消息里的昵称；禁止实名/备注/单位。',
+      '',
+      digest(part),
+    ].join('\n');
+    const raw = await callLLM(svc, settings, prompt, helpers, run, `片段 ${idx + 1} 概览`, signal);
+    const obj = parseLoose(raw);
+    return obj && typeof obj === 'object' ? obj : {};
+  }, signal).then((partials) => {
+    for (const p of partials) {
+      if (p?.__error) degraded.push({ stage: '片段概览', message: p.__error });
+    }
+    helpers.log(run, '片段概览完成（阶段1）。');
+    return partials;
+  });
+
+  // 分层门槛：发言量达到门槛的活跃成员才进入深度画像（最多 16 位）；其余只给客观参与事实。
+  const activeFloor = messages.length < 80 ? 3 : Math.min(150, Math.max(6, Math.ceil(messages.length * 0.005)));
+  const deepNames = ranking.filter((x) => x.count >= activeFloor).slice(0, PROFILE_MAX_DEEP).map((x) => x.name);
+  const deepSet = new Set(deepNames);
+  const activityFor = (a) => ({
+    ...a,
+    tier: !deepSet.has(a.name) ? 'light' : (a.rank <= 5 ? 'core' : 'active'),
+  });
+
+  // 2) 成员画像（不依赖 partials，与阶段1并行）
+  const profilesTask = (async () => {
+    if (!settings.profilesEnabled || !names.length) {
+      if (!settings.profilesEnabled) degraded.push({ stage: '成员画像', message: '按设置跳过逐人画像。' });
+      analysis.profiles = [];
+      return;
+    }
+    const factualAll = (reason) => ranking.map((a) => makeLightFactualProfile(a.name, activityFor(a), deepSet.has(a.name) ? reason : 'light'));
+    if (!deepNames.length) {
+      analysis.profiles = factualAll('light');
+      helpers.log(run, `成员画像：本期没有成员达到深度画像门槛（≥${activeFloor} 条），${ranking.length} 位发言人均只呈现客观参与事实，不贴性格/角色标签。`);
+      return;
+    }
+    helpers.log(run, `开始生成成员画像：对 ${deepNames.length} 位最活跃成员（本期发言≥${activeFloor} 条）做深度画像；其余 ${Math.max(0, ranking.length - deepNames.length)} 位成员只保留客观参与记录。`);
+    try {
+      const byName = new Map(names.map((n) => [n, []]));
+      for (const m of messages) {
+        const n = str(m?.speaker, '').trim();
+        if (byName.has(n)) byName.get(n).push(m);
+      }
+      const indicesByName = new Map(names.map((n) => [n, []]));
+      messages.forEach((m, i) => {
+        const n = str(m?.speaker, '').trim();
+        if (indicesByName.has(n)) indicesByName.get(n).push(i);
+      });
+      const clipCtx = (m) => {
+        if (!m) return '';
+        const t = clipReportText(String(m?.text ?? ''), 90);
+        return t ? `${str(m?.speaker, '群友')}：${t}` : '';
+      };
+      const items = ranking.filter((a) => deepSet.has(a.name)).map((a) => ({
+        nickname: a.name,
+        activity: { messages: a.count, sharePercent: a.share },
+        // context 仅用于判断 behavior/impact（别人是否接话、追问、附和）；quotes 仍必须取 messages 里本人原话。
+        context: pickEvenly(indicesByName.get(a.name) || [], 5).map((idx) => {
+          const before = clipCtx(messages[idx - 1]);
+          const after = clipCtx(messages[idx + 1]);
+          const mine = clipCtx(messages[idx]);
+          return (!before && !after) ? '' : [before ? `前文 ${before}` : '', `该成员 ${mine}`, after ? `后文 ${after}` : ''].filter(Boolean).join(' ｜ ');
+        }).filter(Boolean),
+        messages: pickEvenly(byName.get(a.name) || [], PROFILE_MESSAGE_SAMPLE).map((m) => ({ time: str(m?.time, ''), text: String(m?.text ?? '') })),
+      }));
+      const batches = chunks(items, 6);
+      const results = await mapLimit(batches, settings.concurrency, async (batch) => {
+        const payload = batch.map((b) => ({ nickname: b.nickname, activity: b.activity, context: b.context, messages: b.messages }));
+        const prompt = [
+          '请为下列群成员写「角色—行为—影响」画像。输入中 activity 是该成员在整个统计窗口的真实发言量与占比，messages 是从其全部发言中按时间均匀抽取的样本，context 是若干次发言的相邻对话（可据此判断他人是否回应/追问/附和）。',
+          '输出严格 JSON：{"profiles":[{"nickname":"原样昵称","oneLiner":"≤36字：有信息量的参与特点（他通常怎么参与、关注什么），不写空泛的“很活跃/积极”","role":"≤14字：群内功能角色，必须由行为支撑，如话题发起者/答疑者/段子手/潜水观察者；拿不准留空","behavior":"≤60字：典型行为模式，须能在输入发言中找到依据","impact":"≤45字：对群内讨论/氛围的实际影响，如常被追问/带动接梗/促成决定","traits":["≤3个，每个≤8字，确有依据才写"],"style":"≤10字：表达风格","topics":["≤3个，每个≤10字，常聊话题"],"quotes":[{"text":"该成员本人的逐字原话","speaker":"昵称"}]}]}',
+          '要求：只写材料能支撑的判断，证据少就少写；impact 必须能在 context 的他人回应里看到（如被追问/被附和/话题被接住），context 不能支撑就留空；不得编造成分、职业、单位、身份或群外关系；不得为了凑字段给任何人硬贴标签；不同成员不要套用同一段模板句。',
+          'quotes 选 1–2 句最能支撑上述判断、有观点/情绪/个人特点的本人原文，逐字连续、不删改、不拼接、不用图片表情占位；没有合适原话就返回 []。speaker 必须是昵称，禁止实名/备注。',
+          `本次报告角色：${str(preset?.role, '读者')}；目的：${str(preset?.purpose, '帮助读者了解这个群')}。画像只需突出与该目的相关的特点，但仍须诚实。`,
+          '',
+          '待画像成员：' + JSON.stringify(payload).slice(0, 70000),
+        ].join('\n');
+        const raw = await callLLM(svc, settings, prompt, helpers, run, '成员画像', signal);
+        const obj = parseLoose(raw);
+        const list = Array.isArray(obj) ? obj : (Array.isArray(obj?.profiles) ? obj.profiles : []);
+        return { list, names: batch.map((b) => b.nickname) };
+      }, signal);
+      const got = new Map();
+      for (const r of results) {
+        if (r?.__error) { degraded.push({ stage: '成员画像', message: r.__error }); continue; }
+        for (const rawP of r.list || []) {
+          const canonical = resolveKnownName(rawP?.nickname, names, nameIndex);
+          if (!canonical || got.has(canonical) || !deepSet.has(canonical)) continue;
+          const accepted = acceptDeepProfile(rawP, canonical, index);
+          if (accepted) got.set(canonical, accepted);
+        }
+      }
+      const missing = [];
+      analysis.profiles = ranking.map((a) => {
+        if (!deepSet.has(a.name)) return makeLightFactualProfile(a.name, activityFor(a), 'light');
+        const g = got.get(a.name);
+        if (g) return { ...g, tier: activityFor(a).tier, activity: activityFor(a) };
+        missing.push(a.name);
+        return makeLightFactualProfile(a.name, activityFor(a), 'deep_missing');
+      });
+      if (missing.length) {
+        degraded.push({ stage: '成员画像', message: `${missing.length} 位活跃成员未获得有效模型画像（${missing.slice(0, 6).join('、')}${missing.length > 6 ? ' 等' : ''}），已改用客观参与记录，未补写性格标签。` });
+      }
+      helpers.log(run, `成员画像完成：${got.size}/${deepNames.length} 位活跃成员生成深度画像，其余仅呈现客观参与事实。`);
+    } catch (e) {
+      rethrowIfAbort(e);
+      degraded.push({ stage: '成员画像', message: shortText(e?.message || e, 200) });
+      analysis.profiles = factualAll('deep_missing');
+      helpers.log(run, '成员画像生成失败，已改用客观参与记录。');
+    }
+  })();
+
+  // 3) 群级深读（依赖 partials；与自定义模块并行）
+  const groupTask = (async () => {
+    const partials = await partialsTask;
+    if (!settings.groupEnabled) {
+      degraded.push({ stage: '群级深读', message: '按设置跳过群级深读。' });
+      analysis.groupDeep = { headline: '', summary: '', summaryInferred: false, mainThreads: [], quotes: [], linkFocus: [], dynamics: '', timeline: [], skipped: true };
+      return;
+    }
+    helpers.log(run, '开始群级深读…');
+    try {
+      const overview = compactOverview(partials, 52000);
+      const prompt = [
+        '你正在为一篇有明确用途的群聊报告写「核心综述」。读者时间有限：先说结论，只保留服务报告目的、有原文可核对的内容。',
+        `报告角色：${str(preset?.role, '群成员/读者')}。报告目的：${str(preset?.purpose, str(preset?.name, '读懂本群'))}。`,
+        '严格输出一个 JSON 对象：',
+        '{"headline":"≤22字，一句话总结论（有信息量、围绕报告目的，不是口号）","summary":"2–3句、≤150字：点明最值得关注的结论/趋势与最关键依据，不要逐个罗列话题","mainThreads":[{"title":"≤14字议题名","proposer":"最早提出/引出该议题的群昵称","leaders":["主要推动/接话互动的群昵称"],"summary":"≤80字：发生了什么—谁提出/谁推动—分歧或结果","stance":"≤40字：主要立场、分歧或共识","evidence":[{"speaker":"群昵称","quote":"逐字原文"}]}],"quotes":[{"text":"逐字原话","speaker":"群昵称","comment":"≤40字点评：它为什么值得记住/反映了什么，不要复述原话"}],"linkFocus":[{"topic":"≤14字：大家围绕链接关注/讨论了什么","summary":"≤70字：关注角度、争议或需求，不是复述标题","examples":["从下方链接标题中逐字选取的1–2个标题，用于核对"]}],"dynamics":"≤65字：讨论主要由谁带动、谁接话、有无单向输出；只写有行为证据的，材料不足可留空"}',
+        `主线精选 ${Math.min(3, threadLimit)}–${threadLimit} 条（不必凑满）；金句最多 ${goldLimit} 条、通常 3–6 条（宁缺毋滥）；linkFocus 最多 3 条，没有链接材料就输出 []。`,
+        '硬规则：',
+        '- 主线必须写清谁提出、谁推动，不能只按发言量推定主导；每条 evidence 给 1–2 句不同发言人的逐字原话（优先能看出立场/接话关系的），不得改写、拼接或省略后冒充整句，也不能引用图片/表情占位。proposer/leaders 只能用输入里的昵称。',
+        '- 金句不是随便一句长消息：要有记忆点；每条 comment 必须提供独立点评（为什么戳人/反映什么），禁止复述原话或写“很经典”。与主线证据不重复；没有合格的就减少。',
+        '- 一切数字、时间必须与 <stats> 一致；不要根据标题臆测链接正文（只看得到标题与聊天反应，信息不足就少写）。',
+        '- 所有昵称只能来自输入（selfLabel 由引擎推断）；禁止真实姓名、单位、备注、wxid。',
+        '',
+        '<stats>（程序按全窗口计算，供你引用）',
+        JSON.stringify(stats),
+        '</stats>',
+        `<links>（${linkItems.length} 条链接消息的标题；只用于 linkFocus 核对，不需要罗列）`,
+        linkItems.length ? JSON.stringify(linkItems).slice(0, 8000) : '[]',
+        '</links>',
+        `<segments>（按时间顺序的 ${overview.length} 段概览摘要；evidence/quotes 可从中选原话，但报告中的引用都会回查原文）`,
+        JSON.stringify(overview).slice(0, 56000),
+        '</segments>',
+      ].join('\n');
+      helpers.log(run, `群级深读素材：${overview.length} 段概览、全窗口统计（${stats.total} 条）、${linkItems.length} 条链接标题。`);
+      const raw = await callLLM(svc, settings, prompt, helpers, run, '群级深读', signal);
+      const obj = parseLoose(raw);
+      if (!obj || typeof obj !== 'object') {
+        degraded.push({ stage: '群级深读', message: '模型未返回可解析的群级深读 JSON。' });
+      }
+      const norm = normalizeGroupDeep(obj, { index, names, nameIndex, threadMax: threadLimit, quoteLimit: goldLimit, linkItems });
+      analysis.groupDeep = norm.groupDeep;
+      if (norm.groupDeep.summaryInferred) {
+        degraded.push({ stage: '群级深读', message: '模型未返回完整核心综述，已用标题或首条主线补全概述。' });
+      }
+      helpers.log(run, `群级深读完成：${norm.groupDeep.mainThreads.length} 条主线、${norm.groupDeep.quotes.length} 条带点评金句、${norm.groupDeep.linkFocus.length} 条链接热点。`);
+      if (norm.dropped.threads || norm.dropped.quotes || norm.dropped.linkFocus) {
+        helpers.log(run, `群级深读质量门槛剔除：主线 ${norm.dropped.threads} 条（缺结论或可核对原文）、金句 ${norm.dropped.quotes} 条（缺点评或非原文）、链接观察 ${norm.dropped.linkFocus} 条（对不上真实标题）。`);
+      }
+    } catch (e) {
+      rethrowIfAbort(e);
+      degraded.push({ stage: '群级深读', message: shortText(e?.message || e, 200) });
+      analysis.groupDeep = {
+        headline: '',
+        summary: '群级深读未能完成，已保留统计与成员参与数据，未编造综述。请稍后重建重试。',
+        summaryInferred: false,
+        mainThreads: [],
+        quotes: [],
+        linkFocus: [],
+        dynamics: '',
+        timeline: [],
+        failed: true,
+      };
+    }
+  })();
+
+  // 4) 自定义模块（依赖 partials；与群级深读并行）
+  const wanted = preset.modules.filter((m) => m.enabled && str(m.requirement, ''));
+  const modulesTask = (async () => {
+    const partials = await partialsTask;
+    if (!wanted.length) return;
+    helpers.log(run, `开始生成 ${wanted.length} 个自定义模块（专题分析）…`);
+    try {
+      const overview = compactOverview(partials, 42000);
+      const prompt = [
+        '请按每个已启用模块的 requirement 分别写一段「专题观察」。这不是单人语录合集：按主题综合多位成员的说法、立场和依据，回答该模块提出的问题。',
+        `报告角色：${str(preset?.role, '群成员/读者')}。报告目的：${str(preset?.purpose, str(preset?.name, '读懂本群'))}。每个模块的取舍都要服务这个目的与它自己的要求。`,
+        '严格输出一个 JSON 对象：',
+        '{"modules":[{"label":"原样使用模块名","summary":"≤70字：一句话直接回答该模块要求（专题核心发现），不要写“本模块分析了…”","findings":[{"claim":"≤65字：一条具体、可核对的发现/判断","evidence":[{"speaker":"群昵称","quote":"逐字原话"}],"action":"可选，≤50字：读者可据此做什么/下一步"}]}]}',
+        '质量要求：',
+        '- 每个模块 2–4 条 findings，按重要性排序；每条 findings 配 1–2 条 evidence，优先来自不同发言人、能互相印证或呈现分歧；证据不足就少写，无原文依据的判断不要写。',
+        '- 除非模块明确要求单人，不得只围绕一个人的发言：每个专题尽量综合 ≥2 位成员的不同视角；如果确实只有单一来源，必须在 claim 里明说样本局限，不得包装成普遍现象。',
+        '- evidence.quote 必须逐字、连续摘自消息正文（8–100字为宜），不得改写、拼接、用省略号截断后冒充原文；不要把话题摘要改写成引语。引用会回查 clean.json，不通过即剔除。',
+        '- 各模块之间、与群级主线之间不要复用同一句原文或换个说法重复同一观点；按模块目的选择各自最相关的证据。',
+        '- 用语克制具体，不写“大家一致认为”“气氛热烈”这类无依据套话；禁止实名/单位/备注/wxid，只用群昵称。',
+        '',
+        '本次启用的模块及要求（label 必须原样返回）：',
+        JSON.stringify(wanted.map((m) => ({ label: m.label, requirement: m.requirement }))).slice(0, 12000),
+        '',
+        '<stats>（全窗口，程序计算）',
+        JSON.stringify(stats),
+        '</stats>',
+        `<links>（${linkItems.length} 条链接标题）`,
+        linkItems.length ? JSON.stringify(linkItems).slice(0, 5000) : '[]',
+        '</links>',
+        `<segments>（按时间顺序的 ${overview.length} 段概览摘要）`,
+        JSON.stringify(overview).slice(0, 45000),
+        '</segments>',
+      ].join('\n');
+      const raw = await callLLM(svc, settings, prompt, helpers, run, '自定义模块', signal);
+      const obj = parseLoose(raw);
+      const list = Array.isArray(obj) ? obj : (Array.isArray(obj?.modules) ? obj.modules : []);
+      const byLabel = new Map();
+      for (const m of list) {
+        const key = normalizeLabelKey(m?.label);
+        if (key && !byLabel.has(key)) byLabel.set(key, m);
+      }
+      const missingMods = [];
+      analysis.modules = wanted.map((m) => {
+        const got = byLabel.get(normalizeLabelKey(m.label));
+        let summary = clipReportText(got?.summary || got?.content || got?.overview || '', 500);
+        const findingsRaw = Array.isArray(got?.findings) ? got.findings : [];
+        const localSeen = new Set();
+        const claimSeen = new Set();
+        const findings = [];
+        let rejected = 0;
+        for (const fRaw of findingsRaw) {
+          if (findings.length >= MODULE_FINDINGS_MAX) break;
+          const claim = clipReportText(typeof fRaw === 'string' ? fRaw : (fRaw?.claim || fRaw?.finding || fRaw?.title || ''), 260);
+          const evRaw = fRaw && typeof fRaw === 'object' ? fRaw.evidence : [];
+          const action = fRaw && typeof fRaw === 'object' ? clipReportText(fRaw.action || fRaw.suggestion || fRaw.nextStep || '', 160) : '';
+          if (!claim) { rejected++; continue; }
+          const ck = claim.replace(/\s+/g, '');
+          if (claimSeen.has(ck)) { rejected++; continue; }
+          const evidence = verifyEvidence(evRaw, index, { max: 2, minLen: 6, maxLen: 240, seen: localSeen });
+          if (!evidence.length) { rejected++; continue; }
+          claimSeen.add(ck);
+          findings.push({ claim, evidence, ...(action ? { action } : {}) });
+        }
+        if (findings.length && !summary) summary = findings[0].claim;
+        if (!summary && !findings.length) {
+          missingMods.push(m.label);
+          return { key: m.key, label: m.label, content: '该模块未返回可核对的结论，未编造内容；请稍后重试。', summary: '', findings: [], failed: true };
+        }
+        if (!findings.length) {
+          degraded.push({
+            stage: '自定义模块：' + m.label,
+            message: rejected
+              ? `模型返回的 ${rejected} 条发现缺少可核对的逐字原文，已剔除；仅保留有依据的概述。`
+              : '模型仅返回概述，未给出带原文证据的发现。',
+          });
+        } else if (rejected) {
+          helpers.log(run, `自定义模块「${m.label}」质量门槛剔除 ${rejected} 条无原文依据或重复的发现。`);
+        }
+        return { key: m.key, label: m.label, content: summary, summary, findings };
+      });
+      for (const label of missingMods) degraded.push({ stage: '自定义模块：' + label, message: '模型未返回该模块的有效内容。' });
+      const totalFindings = analysis.modules.reduce((n, m) => n + (m.findings?.length || 0), 0);
+      helpers.log(run, `自定义模块完成：${analysis.modules.length - missingMods.length}/${wanted.length} 个模块，共 ${totalFindings} 条带原文证据的发现。`);
+    } catch (e) {
+      rethrowIfAbort(e);
+      degraded.push({ stage: '自定义模块', message: shortText(e?.message || e, 200) });
+      analysis.modules = wanted.map((m) => ({ key: m.key, label: m.label, content: '该模块分析失败：' + shortText(e?.message || e, 120), summary: '', findings: [], failed: true }));
+    }
+  })();
+
+  helpers.log(run, '等待并行阶段汇聚…');
+  await Promise.all([partialsTask, profilesTask, groupTask, modulesTask]);
+  const parallelSecs = ((Date.now() - parallelStart) / 1000).toFixed(1);
+  const deduped = dedupeAnalysisEvidence(analysis);
+  const dedupeTotal = deduped.threads + deduped.goldQuotes + deduped.moduleFindings;
+  if (dedupeTotal) {
+    helpers.log(run, `跨板块引文去重：剔除重复/失去全部证据的主线 ${deduped.threads} 条、金句 ${deduped.goldQuotes} 条、模块发现 ${deduped.moduleFindings} 条（画像原话按成员保留，不参与互斥删除）。`);
+  }
+  helpers.log(run, `群级深读与自定义模块并行完成；本次并行段耗时 ${parallelSecs}s（含片段概览与画像）。`);
+
+  // 5) 专业建议：等上述正文定稿并去重后生成，确保建议针对真实统计、结论与保留证据，
+  // 而不是在分析前凭空写一段通用运营话术。失败重试一次；仍不合格则中止，不交付缺建议的报告。
+  run.stage = '正在生成专业建议';
+  run.progress = 80;
+  await helpers.persist();
+  await generateRecommendations(analysis, preset, settings, svc, helpers, run, signal, index);
+
+  const fatal = degraded.find((d) => {
+    const msg = str(d?.message, '');
+    return /inactive context|cannot get required service|模型服务不可用|服务不可用|service unavailable|not active|fetch failed|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up|connection reset|bad gateway|gateway timeout|upstream|overloaded|rate limit|insufficient balance|余额不足/i.test(msg);
+  });
+  if (fatal) {
+    throw new Error('分析服务连接已失效，为避免生成内容错误的报告，已停止本次生成。请关闭并重新打开本插件面板后重试。');
+  }
+  return analysis;
+}
+
 /* ------------------------------------------------------------------ *
  * 运行编排
  * ------------------------------------------------------------------ */
@@ -2152,8 +3434,8 @@ function timeWindow(preset) {
     if (!from && !to) return { label: '全部' };
     return { from, to, label: from && to ? `${from} 至 ${to}` : (from || to) };
   }
-  if (mode === 'last7d' || mode === 'last30d' || mode === 'lastN') {
-    const days = mode === 'last7d' ? 7 : mode === 'last30d' ? 30 : intOf(preset.lastNDays, 7, 1, 3650);
+  if (mode === 'last7d' || mode === 'last14d' || mode === 'last30d' || mode === 'lastN') {
+    const days = mode === 'last7d' ? 7 : mode === 'last14d' ? 14 : mode === 'last30d' ? 30 : intOf(preset.lastNDays, 7, 1, 3650);
     const start = new Date(today);
     start.setDate(start.getDate() - (days - 1));
     return { from: dateStr(start), to: dateStr(today), label: `最近 ${days} 天` };
@@ -2170,7 +3452,7 @@ async function executeRun(runId, svc, state, helpers, signal) {
   if (cancelled()) return;
   const preset = normalizePreset(run.presetSnapshot || state.presets.find((p) => p.id === run.presetId) || {});
   const settings = state.settings;
-  const outDir = path.join(settings.workspaceDir, 'reports', run.id);
+  const outDir = runDir(state, run.id, run);
 
   const setProgress = async (stage, progress, message) => {
     if (cancelled()) return;
@@ -2181,6 +3463,8 @@ async function executeRun(runId, svc, state, helpers, signal) {
   };
 
   try {
+    if (!outDir) throw new Error('尚未设置有效的工作区或输出目录，无法生成报告。');
+    run.outputDir = outDir;
     await fs.mkdir(outDir, { recursive: true });
     await setProgress('正在解析群会话', 6, '正在确认微信群…');
 
@@ -2285,7 +3569,8 @@ async function executeRun(runId, svc, state, helpers, signal) {
           pngPath = path.join(outDir, 'report.png');
           helpers.log(run, `PNG 渲染完成：${rJson.pngWidth}×${rJson.pngHeight}`);
         } else {
-          helpers.log(run, 'PNG 渲染失败，已保留 HTML：' + shortText(rJson?.error || renderRes.err || renderRes.out, 160));
+          // 用户已勾选 PNG，交付时不能悄悄缺一张图；明确失败，由任务错误提示接手。
+          throw new Error('PNG 长图渲染失败：' + shortText(rJson?.error || renderRes.err || renderRes.out, 180));
         }
       }
 
@@ -2296,6 +3581,8 @@ async function executeRun(runId, svc, state, helpers, signal) {
         '--html', htmlPath,
         '--analysis', analysisPath,
         '--out', qcPath,
+        ...(settings.scanMojibake === false ? ['--skip-mojibake'] : []),
+        ...(settings.scanCodeChars === false ? ['--skip-code-chars'] : []),
       ], 180000, signal);
       if (cancelled()) return;
       try { qcJson = JSON.parse(await fs.readFile(qcPath, 'utf8')); } catch { qcJson = lastJson(qcRes.out); }
@@ -2305,7 +3592,7 @@ async function executeRun(runId, svc, state, helpers, signal) {
       }
       checks = qcJson.checks.map((c) => ({
         key: str(c.key, ''), label: str(c.label, c.key || '检查项'),
-        ok: !!c.ok, detail: str(c.detail, ''), severity: c.severity,
+        ok: !!c.ok, detail: str(c.detail, ''), severity: c.severity, skipped: c.skipped === true,
       }));
       // error 级（乱码/代码痕迹/姓名/空画像等）与质检块本身失败（key === 'qc'）
       // 阻止交付；warn 级（重复/引号截断/时间戳/降级）只记录、不拦截。
@@ -2324,8 +3611,15 @@ async function executeRun(runId, svc, state, helpers, signal) {
       throw new Error(`质量检查未通过（${hardFail.label || hardFail.key}）：${hardFail.detail || '请检查报告内容后重建。'}`);
     }
 
+    // 输出开关必须真实控制交付物，而不只是界面上的勾选状态。
+    // PNG 渲染需要 HTML；当只选 PNG 时 HTML 仅作中间件，完成后清理且不暴露下载入口。
+    if (!preset.outputs.html) await fs.rm(htmlPath, { force: true });
+    if (!preset.outputs.png) {
+      await fs.rm(path.join(outDir, 'report.png'), { force: true });
+      pngPath = '';
+    }
     run.report = {
-      htmlUrl: `${ROUTE}/api/runs/${run.id}/html`,
+      htmlUrl: preset.outputs.html ? `${ROUTE}/api/runs/${run.id}/html` : '',
       pngUrl: preset.outputs.png && pngPath ? `${ROUTE}/api/runs/${run.id}/png` : '',
       summary: buildJson.metrics || {},
       qc: { ok: !!qcJson.ok, checks },

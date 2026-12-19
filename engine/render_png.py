@@ -33,6 +33,8 @@ from urllib.parse import unquote, urlparse
 # 单次截图允许的最大设备像素高度（Chromium 纹理上限保守取值）
 MAX_CHUNK_DEVICE_PX = 8000
 DEFAULT_VIEWPORT_HEIGHT = 900
+# 等待模板自检标记 data-analysis-ready="1" 的上限；超时（旧报告/脚本报错）也继续渲染
+READY_TIMEOUT_MS = 1500
 CHROMIUM_ARGS = [
     "--hide-scrollbars",
     "--force-color-profile=srgb",
@@ -124,7 +126,12 @@ def launch_browser(playwright: Any) -> Tuple[Any, str]:
 
 
 def wait_page_ready(page: Any) -> None:
-    """等待网络空闲、字体就绪与页面自检标记；非关键等待失败不阻断。"""
+    """等待网络空闲、字体就绪与页面自检标记；非关键等待失败不阻断。
+
+    模板的 wa-interactions 脚本完成增强（图表提示、复制、折叠、成员定位、打印钩子）后
+    会把 body 的 data-analysis-ready 置为 1。这里只做有界等待：旧报告没有该标记或脚本
+    报错时，最多等 READY_TIMEOUT_MS 就继续，后面的截图前清理仍会兜底展开折叠内容。
+    """
     try:
         page.wait_for_load_state("load", timeout=30000)
     except Exception:  # noqa: BLE001
@@ -142,7 +149,7 @@ def wait_page_ready(page: Any) -> None:
     try:
         page.wait_for_function(
             "() => document.body && document.body.getAttribute('data-analysis-ready') === '1'",
-            timeout=4000,
+            timeout=READY_TIMEOUT_MS,
         )
     except Exception:  # noqa: BLE001
         pass
@@ -170,6 +177,64 @@ def measure_page(page: Any) -> Tuple[int, int, bool]:
         raise RenderError("页面高度为 0，无法截图。")
     overflow_x = scroll_w > client_w + 1 if client_w > 0 else False
     return height, scroll_w, overflow_x
+
+
+def prepare_for_screenshot(page: Any) -> Dict[str, Any]:
+    """截图前把已增强的 HTML 临时还原为“纯文档”，返回清理统计（不写回 HTML，无需恢复）。
+
+    1) 移除全部交互控件/浮层：工具条、复制/收起按钮、图表提示、toast；
+    2) 展开 <details> 与脚本折叠内容（移除 hidden / data-wa-collapsed），与打印前 beforeprint 一致；
+    3) 注入兜底样式屏蔽可能残留的控件与高亮，等两帧布局稳定后由调用方重新量高再截图。
+    """
+    script = r"""async () => {
+        const doc = document;
+        const SELECTORS = ['.wa-toolbar', '.wa-card-actions', '.wa-btn', '.wa-chart-tip', '.wa-toast'];
+        const removed = {};
+        for (const sel of SELECTORS) {
+            const nodes = Array.from(doc.querySelectorAll(sel));
+            removed[sel] = nodes.length;
+            for (const n of nodes) {
+                if (n.parentNode) n.parentNode.removeChild(n);
+            }
+        }
+        let detailsOpened = 0;
+        for (const d of Array.from(doc.querySelectorAll('details'))) {
+            if (!d.open) {
+                d.open = true;
+                detailsOpened += 1;
+            }
+        }
+        const hiddenShown = Array.from(doc.querySelectorAll('[hidden]'));
+        for (const n of hiddenShown) n.removeAttribute('hidden');
+        const foldsShown = Array.from(doc.querySelectorAll('[data-wa-collapsed]'));
+        for (const n of foldsShown) n.removeAttribute('data-wa-collapsed');
+        for (const n of Array.from(doc.querySelectorAll('[aria-describedby="wa-chart-tip"]'))) {
+            n.removeAttribute('aria-describedby');
+        }
+        for (const n of Array.from(doc.querySelectorAll('.wa-card-flash'))) {
+            n.classList.remove('wa-card-flash');
+        }
+        if (doc.activeElement && typeof doc.activeElement.blur === 'function') doc.activeElement.blur();
+        const style = doc.createElement('style');
+        style.id = 'wa-render-cleanup';
+        style.textContent = '.wa-toolbar,.wa-card-actions,.wa-btn,.wa-chart-tip,.wa-toast{display:none!important}'
+            + '.wa-card-flash{animation:none!important;box-shadow:none!important}';
+        (doc.head || doc.documentElement).appendChild(style);
+        await new Promise(function (resolve) {
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { resolve(true); });
+            });
+        });
+        return {
+            removed: removed,
+            detailsOpened: detailsOpened,
+            hiddenShown: hiddenShown.length,
+            foldsShown: foldsShown.length,
+            leftover: doc.querySelectorAll(SELECTORS.join(',')).length,
+        };
+    }"""
+    info = page.evaluate(script)
+    return info if isinstance(info, dict) else {}
 
 
 def chunk_plan(total_css: int, scale: float, chunk_css: float) -> List[Tuple[float, float]]:
@@ -216,6 +281,12 @@ def render_with_browser(
             except Exception as exc:  # noqa: BLE001
                 raise RenderError("打开 HTML 页面失败：%s" % str(exc).splitlines()[0][:200])
             wait_page_ready(page)
+            try:
+                cleanup_info = prepare_for_screenshot(page)
+            except Exception as exc:  # noqa: BLE001
+                raise RenderError("截图前清理交互控件失败：%s" % str(exc).splitlines()[0][:200])
+            if cleanup_info.get("leftover"):
+                raise RenderError("截图前仍有 %s 个交互控件未清理，已中止。" % cleanup_info.get("leftover"))
             css_height, scroll_width, overflow_x = measure_page(page)
 
             full_device_h = css_height * scale
@@ -270,6 +341,7 @@ def render_with_browser(
                 "scrollWidth": scroll_width,
                 "overflowX": overflow_x,
                 "pageErrors": console_errors,
+                "cleanup": cleanup_info,
             }
             return image, info
         finally:
@@ -363,6 +435,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "chunks": info["chunks"],
             "overflowX": info["overflowX"],
             "pageErrors": info["pageErrors"],
+            "cleanup": info.get("cleanup"),
             "elapsedMs": elapsed_ms,
         }
         write_meta(args.meta, meta)
