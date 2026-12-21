@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $src = 'C:\DeepSeek works\插件创造\wechat-analysis'
 $stage = Join-Path $env:TEMP 'wechat-analysis-npm-stage'
-$gitUrl = 'https://github.com/1501343347/dsh-wechat-analysis.git'
+$gitUrl = 'https://github.com/wechat-digest/dsh-wechat-analysis.git'
 
 Write-Host "[1/5] prepare staging directory: $stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -19,9 +19,9 @@ $pkg.version = '1.0.0'
 $pkg.description = 'DeepSeek Harness plugin: distills WeChat group chat history into Chinese HTML reports and PNG long images.'
 $pkg.PSObject.Properties.Remove('private')
 $pkg.repository = [ordered]@{ type = 'git'; url = $gitUrl }
-$pkg.homepage = 'https://github.com/1501343347/dsh-wechat-analysis#readme'
-$pkg.bugs = [ordered]@{ url = 'https://github.com/1501343347/dsh-wechat-analysis/issues' }
-$pkg.author = '1501343347'
+$pkg.homepage = 'https://github.com/wechat-digest/dsh-wechat-analysis#readme'
+$pkg.bugs = [ordered]@{ url = 'https://github.com/wechat-digest/dsh-wechat-analysis/issues' }
+$pkg.author = 'wechat-digest'
 $pkg.license = 'MIT'
 $pkg.keywords = @('deepseek-harness','dsh-plugin','wechat','chat-analysis','report')
 $pkg | ConvertTo-Json -Depth 20 | Set-Content -Encoding UTF8 -NoNewline $pkgPath

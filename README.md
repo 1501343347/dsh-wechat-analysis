@@ -21,7 +21,7 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) plugin tha
 从源码安装（需 Node.js 与 pnpm）：
 
 ```sh
-dsh plugin add https://github.com/1501343347/dsh-wechat-analysis.git
+dsh plugin add https://github.com/wechat-digest/dsh-wechat-analysis.git
 ```
 
 或在应用内插件市场搜索 `dsh-wechat-analysis`。
@@ -29,7 +29,7 @@ dsh plugin add https://github.com/1501343347/dsh-wechat-analysis.git
 Install from source (Node.js and pnpm required):
 
 ```sh
-dsh plugin add https://github.com/1501343347/dsh-wechat-analysis.git
+dsh plugin add https://github.com/wechat-digest/dsh-wechat-analysis.git
 ```
 
 Or search for `dsh-wechat-analysis` in the in-app plugin market.
@@ -45,4 +45,3 @@ Chat history is parsed and processed locally. People are referred to by group ni
 ## 许可 / License
 
 MIT — 见 [LICENSE](LICENSE)。
-

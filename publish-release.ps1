@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $src = $args[0]
 $stage = Join-Path $env:TEMP 'wechat-analysis-npm-stage'
-$repo = '1501343347/dsh-wechat-analysis'
+$repo = 'wechat-digest/dsh-wechat-analysis'
 $gitUrl = "https://github.com/$repo.git"
 $tokenFile = Join-Path $env:TEMP 'dsh-publish-gh.token'
 $tok = (Get-Content -Raw -Encoding ASCII $tokenFile).Trim()
@@ -30,7 +30,7 @@ $pkg = [ordered]@{
   repository = [ordered]@{ type = 'git'; url = $gitUrl }
   homepage = "https://github.com/$repo#readme"
   bugs = [ordered]@{ url = "https://github.com/$repo/issues" }
-  author = '1501343347'
+  author = 'wechat-digest'
   license = 'MIT'
   keywords = @('deepseek-harness','dsh-plugin','wechat','chat-analysis','report')
 }
@@ -66,10 +66,10 @@ $releaseBody = @(
   'Install:',
   '',
   '```sh',
-  'dsh plugin add https://github.com/1501343347/dsh-wechat-analysis/releases/download/v1.0.0/dsh-wechat-analysis-1.0.0.tgz',
+  'dsh plugin add https://github.com/wechat-digest/dsh-wechat-analysis/releases/download/v1.0.0/dsh-wechat-analysis-1.0.0.tgz',
   '```',
   '',
-  'Or install from source: `dsh plugin add https://github.com/1501343347/dsh-wechat-analysis.git`',
+  'Or install from source: `dsh plugin add https://github.com/wechat-digest/dsh-wechat-analysis.git`',
   '',
   'MIT license.'
 ) -join "`n"
