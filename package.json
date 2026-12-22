@@ -1,6 +1,26 @@
 {
   "name": "@local/wechat-analysis",
   "version": "1.0.0",
+  "description": "DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "wechat",
+    "group-chat",
+    "chat-analysis",
+    "report",
+    "recommendations"
+  ],
+  "author": "no-drool-cat",
+  "license": "MIT",
+  "homepage": "https://github.com/no-drool-cat/dsh-wechat-analysis#readme",
+  "bugs": {
+    "url": "https://github.com/no-drool-cat/dsh-wechat-analysis/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/no-drool-cat/dsh-wechat-analysis.git"
+  },
   "private": true,
   "type": "module",
   "exports": {

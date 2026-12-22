@@ -16,14 +16,14 @@ $pkgPath = Join-Path $stage 'package.json'
 $pkg = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
 $pkg.name = 'dsh-wechat-analysis'
 $pkg.version = '1.0.0'
-$pkg.description = 'DeepSeek Harness plugin: distills WeChat group chat history into Chinese HTML reports and PNG long images.'
+$pkg.description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.'
 $pkg.PSObject.Properties.Remove('private')
 $pkg.repository = [ordered]@{ type = 'git'; url = $gitUrl }
 $pkg.homepage = 'https://github.com/no-drool-cat/dsh-wechat-analysis#readme'
 $pkg.bugs = [ordered]@{ url = 'https://github.com/no-drool-cat/dsh-wechat-analysis/issues' }
 $pkg.author = 'no-drool-cat'
 $pkg.license = 'MIT'
-$pkg.keywords = @('deepseek-harness','dsh-plugin','wechat','chat-analysis','report')
+$pkg.keywords = @('deepseek-harness','dsh-plugin','wechat','group-chat','chat-analysis','report','recommendations')
 $pkg | ConvertTo-Json -Depth 20 | Set-Content -Encoding UTF8 -NoNewline $pkgPath
 
 $patchPath = Join-Path $stage 'cordis.patch.yml'

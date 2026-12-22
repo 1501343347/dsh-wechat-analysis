@@ -22,7 +22,7 @@ $orig = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
 $pkg = [ordered]@{
   name = 'dsh-wechat-analysis'
   version = '1.0.0'
-  description = 'DeepSeek Harness plugin: distills WeChat group chat history into Chinese HTML reports and PNG long images.'
+  description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.'
   type = 'module'
   exports = $orig.exports
   files = $orig.files
@@ -32,7 +32,7 @@ $pkg = [ordered]@{
   bugs = [ordered]@{ url = "https://github.com/$repo/issues" }
   author = 'no-drool-cat'
   license = 'MIT'
-  keywords = @('deepseek-harness','dsh-plugin','wechat','chat-analysis','report')
+  keywords = @('deepseek-harness','dsh-plugin','wechat','group-chat','chat-analysis','report','recommendations')
 }
 $pkgJson = $pkg | ConvertTo-Json -Depth 20
 [System.IO.File]::WriteAllText($pkgPath, $pkgJson, (New-Object System.Text.UTF8Encoding($false)))
@@ -57,11 +57,15 @@ Write-Host '[4/6] create GitHub release'
 $releaseBody = @(
   '## WeChat Group Digest',
   '',
-  'A DeepSeek Harness plugin that distills WeChat group chat logs into Chinese HTML reports and PNG long images.',
+  'Turn WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports — not just summaries.',
   '',
-  '- Pick a workspace and preset, choose a group and time window, then fetch, analyze, render and quality-check in one flow.',
-  '- Reports use group nicknames only: no real names or organization notes.',
-  '- Includes group-rule findings, graduated handling suggestions and verifiable quotes.',
+  '- **10 role-based templates** for group owners, moderators, opinion leaders, event planners, creators, brands, new members and more.',
+  '- A one-sentence verdict, activity charts, discussion threads with quoted evidence, annotated quotes and evidence-based member profiles.',
+  '- **Purpose-specific recommendations**: what to address, the evidence behind it, concrete steps and how to tell whether it worked.',
+  '- Generate reusable templates from an existing report, image or web page; export a self-contained HTML report and long PNG.',
+  '- Group nicknames only. The original chat database is read-only and outputs stay in your chosen local workspace.',
+  '',
+  'See the [README](https://github.com/no-drool-cat/dsh-wechat-analysis#readme) for real interface screenshots and a tour of the report.',
   '',
   'Install:',
   '',
