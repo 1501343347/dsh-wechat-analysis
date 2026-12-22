@@ -746,6 +746,8 @@ svg.ic { display: inline-block; flex: none; vertical-align: middle; }
 .deps-busy .spinner { margin-top: 3px; color: var(--accent); }
 .deps-busy b { display: block; font-weight: 650; }
 .deps-busy small { font-size: 12px; color: #94733c; line-height: 1.6; }
+.deps-progress { height: 5px; margin-top: 8px; border-radius: 99px; background: #eddcc3; overflow: hidden; }
+.deps-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #e8a25a); transition: width .35s ease; }
 .inline-alert { display: flex; align-items: flex-start; gap: 7px; background: var(--red-soft); border: 1px solid #f2cdc3; color: #8a2d1c; border-radius: 12px; padding: 9px 11px; font-size: 12.5px; line-height: 1.6; }
 .inline-alert .ic { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 .dep-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

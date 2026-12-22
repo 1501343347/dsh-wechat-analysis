@@ -6,7 +6,7 @@ $gitUrl = 'https://github.com/no-drool-cat/dsh-wechat-analysis.git'
 Write-Host "[1/5] prepare staging directory: $stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Path $stage | Out-Null
-$items = Get-ChildItem -Force $src | Where-Object { $_.Name -ne '.git' -and $_.Name -ne 'publish-pack.ps1' }
+$items = Get-ChildItem -Force $src | Where-Object { $_.Name -ne '.git' -and $_.Name -notlike 'publish-*.ps1' }
 foreach ($i in $items) {
   Copy-Item -Force -Recurse -LiteralPath $i.FullName -Destination (Join-Path $stage $i.Name)
 }
@@ -15,7 +15,6 @@ Write-Host '[2/5] adjust package metadata for npm'
 $pkgPath = Join-Path $stage 'package.json'
 $pkg = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
 $pkg.name = 'dsh-wechat-analysis'
-$pkg.version = '1.0.0'
 $pkg.description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.'
 $pkg.PSObject.Properties.Remove('private')
 $pkg.repository = [ordered]@{ type = 'git'; url = $gitUrl }
@@ -37,7 +36,7 @@ try { npm pack --dry-run --json | Out-String | Write-Host }
 finally { Pop-Location }
 
 Write-Host '[4/5] publish to npm (token from clipboard)'
-$token = (Get-Clipboard -Raw).Trim()
+$token = if ($env:NPM_TOKEN) { $env:NPM_TOKEN.Trim() } else { (Get-Clipboard -Raw).Trim() }
 if (-not $token) { throw 'No token in clipboard' }
 $npmrc = Join-Path $stage '.npmrc'
 "//registry.npmjs.org/:_authToken=$token" | Set-Content -Encoding ASCII -NoNewline $npmrc

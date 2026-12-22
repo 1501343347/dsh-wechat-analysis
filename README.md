@@ -35,6 +35,7 @@
 - **关键判断尽量有据可查。** 谁提出了什么、谁在推动、当时怎么说的，都尽量回落到带时间和昵称的原话，不放飞模型脑补。
 - **建议从数据里长出来。** 每份报告末尾都有针对报告目的的专业建议：针对什么现象、依据是什么、具体怎么做、怎么判断有效。
 - **模板会越用越贴合你。** 既有开箱即用的默认结构，也能让 Agent 解析一份已有报告、图片或网页，把它的分析框架变成你的新模板。
+- **安装后不用先啃命令行。** 首次启动自动检测运行环境，缺什么就按顺序自动补齐；进度、已做的每一步以及确实需要人工处理的项目都会如实显示。
 
 <p align="center"><sub>本 README 中的所有界面与报告截图，均由真实插件前端与内置报告引擎渲染，使用的是合成演示数据（群名、成员、对话均为虚构，模型标识为 synthetic-demo）；模板生成器弹窗中的模型回复为 mock 示例。不含任何真实聊天记录。</sub></p>
 
@@ -142,11 +143,25 @@ dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis.git
 
 首次使用，三步即可开始：
 
-1. **打开插件并准备环境。** 在 DeepSeek Harness 中打开「微信聊天记录分析」侧栏，按「依赖与质检」的检查结果准备本机数据访问与运行环境，选择报告输出工作区。
+1. **打开插件，让环境自动就绪。** 在 DeepSeek Harness 中打开「微信聊天记录分析」侧栏。首次启动会自动检测并配置依赖，无需逐条照着命令操作；选择报告输出工作区即可。进度和历史如实显示在「依赖与质检」。
 2. **选一个预设，或者生成自己的模板。** 可以从十套角色模板开始，也可以把已有报告样例交给「生成模板」，再修改读者、目的与模块。
 3. **点击生成，读一份有结论的报告。** 确认群聊、时间范围和分析模块，生成后即可在应用内查看 HTML 报告或 PNG 长图、打开输出目录；历史报告会与工作区文件同步，也可以删除不再需要的记录。
 
 > 建议先拿一套目标明确的模板和较短时间范围试跑，读一读报告最后的专业建议是否正是你需要的；再按自己的群情调整模块与建议重点。
+
+### 依赖自动配置（v1.1+）
+
+插件首次启动（或升级到 v1.1 后首次启动）会在后台自动执行**检测 → 补齐 → 复检**，不阻塞界面；「依赖与质检」会实时显示当前步骤、进度与日志。之后再打开插件仍会自动检测；也可随时点击 **「自动检查并配置」** 补齐缺口，或点「重新检测」只做检查。
+
+自动配置按以下顺序处理，已经可用的项目会跳过，不重复安装：
+
+1. **Node.js / npm 与 weflow-cli**：检查运行时；缺少 `weflow-cli` 时用 npm 安装到插件自己的用户数据目录（Windows 为 `%LOCALAPPDATA%\DSHWeChatAnalysis\deps`），不要求全局安装或管理员权限。缺少 Node.js 时会尝试通过 Windows `winget` 自动安装。
+2. **解密依赖**：调用 `weflow-cli setup --yes --non-interactive --json` 准备其自管的 Python 环境，并实际 `import sqlcipher3`、`cryptography` 验证。
+3. **报告渲染依赖**：复用已装齐 Playwright + Pillow 的 Python；否则在插件用户目录创建独立渲染虚拟环境，安装两个库，并以无头浏览器实际启动验证 Chromium / Edge。只装包但没有可用浏览器不会被误报为就绪。
+4. **微信数据访问**：若已有有效的 weflow 配置和密钥，**保持原配置不变，不会重跑 init 或 refresh**；若尚无配置，会自动尝试一次 `weflow-cli init`。密钥提取受微信版本、登录状态和系统授权影响：若需要 UAC 确认或无法无人值守完成，会自动停下并把该项标为「未就绪」，并给出操作提示，不会假装成功；按提示让微信保持登录、确认系统授权后重试即可。
+5. **最终复检**：所有检查项都通过后，状态才变为「环境已就绪」；否则保留未通过项、原因与日志，便于定位。
+
+自动配置默认只会在首次启动/升级后主动补齐；若首次失败，不会每次启动都反复弹窗或反复安装，可随时手动点击「自动检查并配置」再试。日志不含数据库密钥或 API Key。无 `winget`、无网络或权限不足时，界面会明确说明需要手动安装什么。
 
 ## 隐私与边界
 
@@ -168,6 +183,8 @@ docs/assets/screenshots/        README 真实界面与报告引擎截图（合�
 ## English
 
 **WeChat Group Digest** is a [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) plugin that turns WeChat group history into a visual, evidence-grounded Chinese report — and an actionable brief. Pick one of 10 role-specific templates (group owner, moderator, opinion leader, event planner, brand team, creator, new member, knowledge keeper, and more), or let an Agent turn an existing report, image, or web page into a new template. Each report opens with a one-sentence verdict and charts, then unwraps the discussion threads, annotated quotes, evidence-based member profiles, shared-link hotspots, and **purpose-specific recommendations** tied to data, evidence, concrete next steps, and success signals. Export a self-contained HTML report or a long PNG; reports use group nicknames only. Install with `dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis.git`. All screenshots in this README show the real plugin UI and report engine with synthetic demo data.
+
+**Zero-setup dependency bootstrap (v1.1+):** on first launch the plugin checks its environment in the background and automatically fills fixable gaps — installing `weflow-cli` into a private per-user npm prefix, running its non-interactive setup, creating an isolated render virtualenv with Playwright, Pillow and a verified Chromium/Edge runtime, and attempting the initial WeChat configuration only when no valid configuration exists. Existing weflow configuration and keys are never overwritten. If WeChat requires an OS authorization prompt or is not running, setup stops on that item with a clear status and log instead of claiming success. “Check & configure automatically” remains available at any time; progress is shown live under Dependencies & Quality. See `README` section “依赖自动配置” for the complete behavior and safety boundaries.
 
 ## License
 

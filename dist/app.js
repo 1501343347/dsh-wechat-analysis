@@ -77,22 +77,26 @@
    * 常量 / 工具
    * ------------------------------------------------------------------ */
   var DEP_LABELS = {
+    node: 'Node.js 与 npm',
     weflowCli: 'weflow-cli',
     sqlcipher3: 'sqlcipher3',
     cryptography: 'cryptography',
-    playwright: 'Playwright',
+    playwright: 'Playwright 与 Pillow',
+    renderBrowser: 'Chromium / Edge 浏览器',
     wechatConfig: '微信配置与密钥',
     contactDb: '联系人数据库 contact.db'
   };
   var DEP_DESC = {
+    node: '运行 weflow-cli 与自动安装所需的 Node.js 运行时及 npm。',
     weflowCli: '读取并导出微信聊天记录的命令行工具。',
     sqlcipher3: '解密并读取加密的微信本地数据库。',
     cryptography: '校验并派生本地数据库的解密密钥。',
-    playwright: '把 HTML 报告渲染成 PNG 长图的浏览器引擎。',
+    playwright: '把 HTML 报告渲染成 PNG 长图所需的 Python 库。',
+    renderBrowser: '真正打开 HTML 并截图的 Chromium 或系统 Edge；会以无头模式验证可启动。',
     wechatConfig: 'weflow 的本机配置，包含微信数据目录与密钥信息。',
     contactDb: '读取群成员昵称等信息，用于生成合规称呼。'
   };
-  var DEP_ORDER = ['weflowCli', 'sqlcipher3', 'cryptography', 'playwright', 'wechatConfig', 'contactDb'];
+  var DEP_ORDER = ['node', 'weflowCli', 'sqlcipher3', 'cryptography', 'playwright', 'renderBrowser', 'wechatConfig', 'contactDb'];
   var TIME_MODES = [
     { id: 'all', label: '全部' },
     { id: 'last7d', label: '最近 7 天' },
@@ -360,6 +364,7 @@
      * key 为宿主模板 id（如 owner-vitality / moderator-order），旧字段 key/desc 仍由归一化层兼容。 */
     dynamicTemplates: null,
     deps: null, depsError: '', checkingDeps: false, configuring: false,
+    envSetup: { version: '', status: 'scheduled', auto: true, step: '已安排首次自动检测…', progress: 0, log: [], startedAt: '', finishedAt: '' },
     models: { status: 'idle', list: [], error: '' },
     groups: { status: 'idle', list: [], error: '' }, uiPrefGroup: '',
     wsFormOpen: false, wsBusy: false, wsError: '', wsDraft: '',
@@ -505,6 +510,26 @@
     });
     var allOk = typeof d.allOk === 'boolean' ? d.allOk : (checks.length > 0 && checks.every(function (c) { return c.ok; }));
     return { checkedAt: d.checkedAt || '', allOk: allOk && checks.length > 0, checks: checks };
+  }
+
+  function normEnvSetup(e) {
+    e = e && typeof e === 'object' ? e : {};
+    var status = str(e.status || 'idle');
+    if (['idle', 'scheduled', 'checking', 'running', 'ready', 'attention', 'error'].indexOf(status) < 0) status = 'attention';
+    return {
+      version: str(e.version || ''),
+      status: status,
+      auto: !!e.auto,
+      step: str(e.step || ''),
+      progress: clampInt(e.progress, 0, 100, 0),
+      log: Array.isArray(e.log) ? e.log.map(function (x) { return str(x); }).filter(function (x) { return !!x; }) : [],
+      startedAt: str(e.startedAt || ''),
+      finishedAt: str(e.finishedAt || ''),
+      updatedAt: str(e.updatedAt || '')
+    };
+  }
+  function envIsBusy(env) {
+    return !!env && (env.status === 'scheduled' || env.status === 'checking' || env.status === 'running');
   }
 
   function normPreset(p) {
@@ -936,7 +961,7 @@
         '<div class="steps-kicker">接下来只需三步</div>' +
         '<ol class="steps">' +
           '<li><span class="step-no">1</span><div><b>选好工作区</b><small>原始数据、清洗结果、报告都保存在这里，建议使用一个空文件夹。</small></div></li>' +
-          '<li><span class="step-no">2</span><div><b>一键配置本机依赖</b><small>进入「依赖与质检」，把 weflow、sqlcipher3、Playwright 等环境准备好。</small></div></li>' +
+      '<li><span class="step-no">2</span><div><b>依赖自动就绪</b><small>首次打开后会自动检测并配置 weflow、解密库、Playwright 与浏览器；进度在「依赖与质检」实时可见。</small></div></li>' +
           '<li><span class="step-no">3</span><div><b>新建预设并生成</b><small>选群聊、时间范围和分析字段，点击卡片就能得到 HTML 报告与 PNG 长图。</small></div></li>' +
         '</ol>' +
       '</div>' +
@@ -1338,16 +1363,18 @@
 
   function depsPanelHTML() {
     var d = state.deps;
+    var env = normEnvSetup(state.envSetup || {});
+    var envBusy = envIsBusy(env);
     var checks = depsChecks();
     var hasResult = !!d && checks.length > 0;
     var allOk = hasResult && (typeof d.allOk === 'boolean' ? d.allOk : checks.every(function (c) { return c.ok; }));
     var failedCount = checks.filter(function (c) { return !c.ok; }).length;
     var checkedAt = d && d.checkedAt ? fmtTime(d.checkedAt) : '';
-    var busy = state.configuring || state.checkingDeps;
+    var busy = state.configuring || state.checkingDeps || envBusy;
     var sumClass = hasResult ? (allOk ? 'is-ok' : 'is-fail') : 'is-idle';
     var sumIco = hasResult ? (allOk ? 'checkCircle' : 'alertCircle') : 'plug';
     var sumTitle = hasResult ? (allOk ? '环境已就绪' : '还有 ' + failedCount + ' 项需要处理') : (d ? '未获取到检测项' : '尚未检测环境');
-    var sumSub = checkedAt ? '最近检测：' + checkedAt : (hasResult ? '检测完成' : '点击「重新检测」检查本机依赖是否齐备');
+    var sumSub = envBusy ? (env.step || '正在自动检测并配置…') : (checkedAt ? '最近检测：' + checkedAt : (hasResult ? '检测完成' : '点击「重新检测」检查本机依赖是否齐备'));
     var html = '<div class="deps-panel">' +
       '<div class="deps-head">' +
         '<div class="deps-sum ' + sumClass + '">' +
@@ -1356,17 +1383,18 @@
         '</div>' +
         '<div class="deps-actions">' +
           '<button type="button" class="btn btn-soft btn-sm" data-action="deps-recheck"' + (busy ? ' disabled' : '') + '>' + (state.checkingDeps ? '<span class="spinner spinner-sm"></span>检测中…' : icon('refresh') + '重新检测') + '</button>' +
-          '<button type="button" class="btn btn-primary btn-sm" data-action="deps-configure"' + (busy || state.saving ? ' disabled' : '') + ' title="自动安装缺失依赖并写入配置，可能需要几分钟">' + (state.configuring ? '<span class="spinner spinner-sm"></span>一键配置中…' : icon('tool') + '一键配置') + '</button>' +
+          '<button type="button" class="btn btn-primary btn-sm" data-action="deps-configure"' + (busy || state.saving ? ' disabled' : '') + ' title="自动检测并补齐缺失依赖，可能需要几分钟">' + (busy ? '<span class="spinner spinner-sm"></span>' + esc(env.step || '自动配置中…') : icon('tool') + '自动检查并配置') + '</button>' +
         '</div>' +
       '</div>';
-    if (state.configuring) {
-      html += '<div class="deps-busy" role="status"><span class="spinner"></span><div><b>正在一键配置本机环境…</b><small>可能需要几分钟（安装依赖、写入配置），请保持页面打开，完成后会自动刷新检测结果。</small></div></div>';
+    if (envBusy || state.configuring) {
+      html += '<div class="deps-busy" role="status"><span class="spinner"></span><div><b>' + (env.auto ? '正在自动检测并配置本机环境…' : '正在检查并配置本机环境…') + '</b><small>' + esc(env.step || '准备中…') + ' · ' + env.progress + '%<br>无需手动操作；安装依赖可能需要几分钟，请保持页面打开。完成后这里会自动刷新并显示结果。</small><div class="deps-progress" aria-hidden="true"><i style="width:' + env.progress + '%"></i></div></div></div>';
     }
     if (state.depsError) {
       html += '<div class="inline-alert" role="alert">' + icon('alertCircle') + '<span>' + esc(state.depsError) + '</span></div>';
     }
-    if (state.configureLog) {
-      html += '<details class="deps-log"><summary>' + icon('fileText') + '查看一键配置日志（' + state.configureLog.split('\n').length + ' 行）</summary><pre>' + esc(state.configureLog) + '</pre></details>';
+    var logText = state.configureLog || (env.log || []).join('\n');
+    if (logText) {
+      html += '<details class="deps-log"' + (envBusy ? ' open' : '') + '><summary>' + icon('fileText') + '查看自动配置日志（' + logText.split('\n').length + ' 行）</summary><pre>' + esc(logText) + '</pre></details>';
     }
     if (hasResult) {
       html += '<div class="dep-grid">' + checks.map(function (c) {
@@ -1390,7 +1418,7 @@
         '</div>';
       }).join('') + '</div>';
     }
-    html += '<p class="deps-foot">「一键配置」会尝试自动安装缺失的 Python 依赖并写入配置，耗时可能较长；若某项仍显示未就绪，请根据上方说明手动处理。</p>' +
+    html += '<p class="deps-foot">首次启动会在后台自动检测并配置：Node/npm、weflow-cli、解密与渲染依赖、浏览器，以及必要的微信初始化。之后可随时点「自动检查并配置」补齐缺口；已有微信配置不会被覆盖。若某项仍显示未就绪，请按明细提示处理（例如微信未登录或系统拒绝了授权）。</p>' +
     '</div>';
     return html;
   }
@@ -1627,7 +1655,7 @@
 
   function depsSectionHTML() {
     return '<section class="panel" id="set-panel-deps">' +
-      '<div class="panel-head"><span class="panel-ico">' + icon('plug') + '</span><div><h2 class="panel-title">依赖状态</h2><p class="panel-desc">逐项检查本机运行环境。「一键配置」会尝试自动安装缺失的 Python 依赖并写入配置，可能需要几分钟。</p></div></div>' +
+    '<div class="panel-head"><span class="panel-ico">' + icon('plug') + '</span><div><h2 class="panel-title">依赖状态</h2><p class="panel-desc">首次启动会在后台自动检测并配置运行环境，完成后自动刷新；之后可随时「自动检查并配置」补齐缺失项，或单独重新检测。</p></div></div>' +
       '<div class="panel-body"><div id="deps-panel-slot">' + depsPanelHTML() + '</div></div>' +
     '</section>';
   }
@@ -1799,7 +1827,7 @@
   }
   function depsPageHTML() {
     return '<div class="page-head">' +
-        '<div><div class="page-kicker">HEALTH &amp; QUALITY</div><h1 class="page-title">依赖与质检</h1><p class="page-desc">一键检查并配置本机运行环境，查看每份报告的内容质检结果，确保产出干净、合规、可读。</p></div>' +
+    '<div><div class="page-kicker">HEALTH &amp; QUALITY</div><h1 class="page-title">依赖与质检</h1><p class="page-desc">自动检测并配置本机运行环境，查看每份报告的内容质检结果，确保产出干净、合规、可读。</p></div>' +
         '<div class="page-head-badge">' + icon('shieldCheck') + '<span>命名合规始终开启</span></div>' +
       '</div>' +
       '<div class="deps-layout">' +
@@ -3060,32 +3088,34 @@
   }
   async function configureEnv() {
     if (state.configuring || state.checkingDeps) return;
-    if (state.saving) { toast('正在保存设置，请稍候再执行一键配置。', 'info'); return; }
-    if (state.settingsDirty) { toast('有未保存的设置更改，请先保存或撤销，再执行一键配置。', 'info'); return; }
+    if (state.saving) { toast('正在保存设置，请稍候再执行自动配置。', 'info'); return; }
+    if (state.settingsDirty) { toast('有未保存的设置更改，请先保存或撤销，再执行自动配置。', 'info'); return; }
     state.configuring = true;
     state.depsError = '';
     state.configureLog = '';
+    state.envSetup = Object.assign({}, normEnvSetup(state.envSetup || {}), { status: 'running', auto: false, step: '正在检查并配置本机环境…', progress: 3, log: ['开始检查本机依赖，已就绪的项目不会重复安装…'] });
+    state.configureLog = state.envSetup.log.join('\n');
     renderDeps(false);
     try {
       var r = await rawRequest('POST', '/configure', {});
       var body = r.body;
-      if (!body || typeof body !== 'object') throw new Error('一键配置失败（HTTP ' + (r.res ? r.res.status : '?') + '），服务返回内容无法解析。');
+      if (!body || typeof body !== 'object') throw new Error('自动配置失败（HTTP ' + (r.res ? r.res.status : '?') + '），服务返回内容无法解析。');
       if (!hasDepList(body) && (r.res && !r.res.ok || body.ok === false)) {
-        throw new Error(errText(body.error) || '一键配置失败，请稍后重试。');
+        throw new Error(errText(body.error) || '自动配置失败，请稍后重试。');
       }
       if (!hasDepList(body) && typeof body.ok !== 'boolean') {
-        throw new Error(errText(body.error) || '一键配置返回内容不完整，请点击「重新检测」确认结果。');
+        throw new Error(errText(body.error) || '自动配置返回内容不完整，请点击「重新检测」确认结果。');
       }
       var nd = normDeps(body);
       if (nd.checks.length) { state.deps = nd; state.depsError = ''; }
       var logArr = Array.isArray(body.log) ? body.log : (typeof body.log === 'string' ? body.log.split(/\r?\n/) : []);
       state.configureLog = logArr.filter(function (x) { return x !== null && x !== undefined && String(x).trim() !== ''; }).map(String).join('\n');
-      if (nd.allOk) toast('一键配置完成：环境已就绪。', 'ok');
-      else if (nd.checks.length) toast('一键配置已结束，但仍有 ' + nd.checks.filter(function (c) { return !c.ok; }).length + ' 项未就绪，请查看明细。', 'info', 6000);
-      else toast('一键配置已结束，请查看下方结果。', 'info', 6000);
+      if (nd.allOk) toast('自动配置完成：环境已就绪。', 'ok');
+      else if (nd.checks.length) toast('自动配置已结束，但仍有 ' + nd.checks.filter(function (c) { return !c.ok; }).length + ' 项未就绪，请查看明细。', 'info', 6000);
+      else toast('自动配置已结束，请查看下方结果。', 'info', 6000);
     } catch (e) {
-      state.depsError = errText(e) || '一键配置失败';
-      toast('一键配置失败：' + state.depsError, 'error', 8000);
+      state.depsError = errText(e) || '自动配置失败';
+      toast('自动配置失败：' + state.depsError, 'error', 8000);
     } finally {
       state.configuring = false;
       renderDeps(false);
@@ -3254,7 +3284,17 @@
       state.runStatus = {};
     }
 
-    if (st.deps && typeof st.deps === 'object' && !state.checkingDeps && !state.configuring) {
+    if (st.envSetup && typeof st.envSetup === 'object') {
+      var prevEnv = state.envSetup || {};
+      var nextEnv = normEnvSetup(st.envSetup);
+      state.envSetup = nextEnv;
+      if (nextEnv.log && nextEnv.log.length) state.configureLog = nextEnv.log.join('\n');
+      if (hadBooted && envIsBusy(prevEnv) && !envIsBusy(nextEnv)) {
+        if (nextEnv.status === 'ready') toast(nextEnv.auto ? '首次自动配置完成：环境已就绪。' : '自动配置完成：环境已就绪。', 'ok', 5000);
+        else if (nextEnv.status === 'attention') toast('自动配置已结束：' + (nextEnv.step || '仍有依赖未就绪') + '，请在「依赖与质检」查看明细。', 'info', 7000);
+      }
+    }
+    if (st.deps && typeof st.deps === 'object' && !state.checkingDeps) {
       var nd = normDeps(st.deps);
       if (nd.checks.length) { state.deps = nd; state.depsError = ''; }
     }
@@ -3264,7 +3304,7 @@
     clearTimeout(pollTimer);
     if (document.hidden) return;
     if (!state.booted) { pollTimer = setTimeout(pollTick, POLL_IDLE); return; }
-    var busy = runBusyFromState() || !!state.busyPreset;
+    var busy = runBusyFromState() || !!state.busyPreset || state.configuring || state.checkingDeps || envIsBusy(state.envSetup);
     pollTimer = setTimeout(pollTick, busy ? POLL_BUSY : POLL_IDLE);
   }
   async function pollTick() {
@@ -3316,7 +3356,7 @@
   function afterFirstLoad() {
     loadModels();
     loadTemplates();
-    if (!state.deps) fetchDeps();
+    if (!state.deps && !envIsBusy(state.envSetup)) fetchDeps();
     // 首屏按磁盘实际文件校正历史记录（清理已被手工删除的报告）。
     apiPost('/runs/sync', {}).then(function (resp) {
       if (resp && Array.isArray(resp.runs)) {

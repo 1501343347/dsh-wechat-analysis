@@ -4,7 +4,7 @@ $stage = Join-Path $env:TEMP 'wechat-analysis-npm-stage'
 $repo = 'no-drool-cat/dsh-wechat-analysis'
 $gitUrl = "https://github.com/$repo.git"
 $tokenFile = Join-Path $env:TEMP 'dsh-publish-gh.token'
-$tok = (Get-Content -Raw -Encoding ASCII $tokenFile).Trim()
+$tok = if ($env:GH_TOKEN) { $env:GH_TOKEN.Trim() } elseif ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN.Trim() } elseif (Test-Path -LiteralPath $tokenFile) { (Get-Content -Raw -Encoding ASCII $tokenFile).Trim() } else { throw 'Missing GitHub token: set GH_TOKEN or place a token in the documented temp token file.' }
 $h = @{ Authorization = "Bearer $tok"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
 
 Write-Host '[1/6] prepare staging directory'
@@ -19,9 +19,11 @@ if (Test-Path $pycache) { Remove-Item -Recurse -Force $pycache }
 Write-Host '[2/6] adjust package metadata for distribution'
 $pkgPath = Join-Path $stage 'package.json'
 $orig = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
+$version = $orig.version
+$tag = "v$version"
 $pkg = [ordered]@{
   name = 'dsh-wechat-analysis'
-  version = '1.0.0'
+  version = $version
   description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.'
   type = 'module'
   exports = $orig.exports
@@ -59,6 +61,7 @@ $releaseBody = @(
   '',
   'Turn WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports — not just summaries.',
   '',
+  '- **Zero-setup dependency bootstrap (v1.1)**: first launch checks Node/npm, weflow-cli, Python rendering libraries, browser and WeChat configuration; fixable gaps are filled in order, with live status and honest manual steps when OS permission or login is required.',
   '- **10 role-based templates** for group owners, moderators, opinion leaders, event planners, creators, brands, new members and more.',
   '- A one-sentence verdict, activity charts, discussion threads with quoted evidence, annotated quotes and evidence-based member profiles.',
   '- **Purpose-specific recommendations**: what to address, the evidence behind it, concrete steps and how to tell whether it worked.',
@@ -70,7 +73,7 @@ $releaseBody = @(
   'Install:',
   '',
   '```sh',
-  'dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis/releases/download/v1.0.0/dsh-wechat-analysis-1.0.0.tgz',
+  "dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis/releases/download/$tag/dsh-wechat-analysis-$version.tgz",
   '```',
   '',
   'Or install from source: `dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis.git`',
@@ -78,8 +81,8 @@ $releaseBody = @(
   'MIT license.'
 ) -join "`n"
 $release = @{
-  tag_name = 'v1.0.0'
-  name = 'v1.0.0 - WeChat Group Digest'
+  tag_name = $tag
+  name = "$tag - WeChat Group Digest"
   body = $releaseBody
   draft = $false
   prerelease = $false
@@ -91,7 +94,7 @@ try {
 catch {
   $err = $_.ErrorDetails.Message
   if ($err -match 'already_exists') {
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/v1.0.0" -Headers $h -TimeoutSec 60
+  $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $h -TimeoutSec 60
   } else { throw }
 }
 $relId = $rel.id
@@ -119,6 +122,6 @@ catch {
 }
 
 Write-Host '[6/6] verify download URL'
-$verifyUrl = "https://github.com/$repo/releases/download/v1.0.0/$assetName"
+$verifyUrl = "https://github.com/$repo/releases/download/$tag/$assetName"
 $resp = Invoke-WebRequest -Uri $verifyUrl -Method Head -MaximumRedirection 5 -UseBasicParsing -TimeoutSec 60
 Write-Host "verify status=$($resp.StatusCode) content-length=$($resp.Headers['Content-Length'])"

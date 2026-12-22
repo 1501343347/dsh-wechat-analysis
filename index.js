@@ -29,6 +29,13 @@ const DIST = path.join(__dirname, 'dist');
 const HOME = os.homedir();
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
+const PLUGIN_VERSION = '1.1.0';
+// 自动配置安装的依赖放在用户数据目录，不污染系统 Python，也不依赖 npm -g 权限。
+const MANAGED_DEPS_DIR = process.env.DSH_WA_MANAGED_DEPS_DIR || (process.platform === 'win32'
+  ? path.join(LOCALAPPDATA, 'DSHWeChatAnalysis', 'deps')
+  : path.join(HOME, '.local', 'share', 'dsh-wechat-analysis', 'deps'));
+const WEFLOW_CLI_PACKAGE = 'weflow-cli@1.28.5';
+const ENV_LOG_MAX = 120;
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 const MAX_RUNS = 30;
 const MAX_LOGS = 160;
@@ -637,9 +644,15 @@ function extractJson(out) {
 }
 
 function findNode() {
-  // spawn('node', ...) 由操作系统在 PATH 上解析，天然跨机器、跨平台，不依赖
-  // 任何写死的盘符/用户名。Node 安装器默认把 node 加入 PATH，因此直接返回
-  // 'node' 即可；若某环境 PATH 未包含，调用方会拿到子进程 spawn 错误并可提示。
+  // 正常由 PATH 解析；自动安装 Node 后当前进程的环境变量不会刷新，因此再探测
+  // 安装器的默认位置。仍找不到时返回 'node'，让 spawn 给出可读错误。
+  const candidates = process.platform === 'win32' ? [
+    process.env.DSH_NODE_PATH,
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs', 'node.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'nodejs', 'node.exe'),
+    path.join(LOCALAPPDATA, 'Programs', 'nodejs', 'node.exe'),
+  ] : [process.env.DSH_NODE_PATH, '/usr/local/bin/node', '/usr/bin/node'].filter(Boolean);
+  for (const p of candidates) { try { if (p && fsSync.existsSync(p)) return p; } catch {} }
   return 'node';
 }
 
@@ -877,6 +890,18 @@ function registerRoutes(ctx, config, entry) {
       settings: normalizeSettings({ ...(config.settings || {}), workspaceDir: str(config.workspaceDir, '') || str(config.settings?.workspaceDir, '') }),
       presets: Array.isArray(config.presets) ? config.presets.map(normalizePreset) : [],
       runs: Array.isArray(config.runs) ? config.runs.slice(0, MAX_RUNS) : [],
+      autoConfig: {
+        version: '',
+        firstRunAt: '',
+        lastFinishedAt: '',
+        lastAttemptAt: '',
+        lastAttemptOk: false,
+        attempts: 0,
+        ...(config.autoConfig && typeof config.autoConfig === 'object' ? config.autoConfig : {}),
+      },
+      runtimeDeps: null,
+      envSetup: initialEnvSetup(),
+      __configurePromise: null,
     };
     sharedState.settings.workspaceDir = str(config.workspaceDir, '') || sharedState.settings.workspaceDir;
     sharedState.__legacyUpgraded = upgradeLegacyPresets(sharedState.presets);
@@ -889,18 +914,38 @@ function registerRoutes(ctx, config, entry) {
       settings: state.settings,
       presets: state.presets,
       runs: state.runs.slice(0, MAX_RUNS),
+      autoConfig: state.autoConfig,
     };
   }
   function persist() {
     const snap = snapshot();
     persistChain = persistChain.then(async () => {
-      try {
-        if (editor && entry && typeof editor.edit === 'function') {
-          await editor.edit(entry, (cur) => ({ ...(cur && typeof cur === 'object' ? cur : {}), ...snap }));
-        } else {
-          Object.assign(config, snap);
+      if (!(editor && entry && typeof editor.edit === 'function')) {
+        Object.assign(config, snap);
+        return;
+      }
+      let lastErr = null;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        try {
+          const editNow = () => editor.edit(entry, (cur) => ({ ...(cur && typeof cur === 'object' ? cur : {}), ...snap }));
+          // Tasks started by a hot-reloaded plugin inherit HMR's transaction context.
+          // Run the edit outside it so config-editor can take its own exclusive lock.
+          const hmr = editor?.ownerContext?.get?.('hmr');
+          await (hmr?.executing?.getStore?.() && typeof hmr.executing.exit === 'function'
+            ? hmr.executing.exit(editNow)
+            : editNow());
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          // On bundle reload, the startup check may finish while the HMR transaction is
+          // still closing. Wait for it to release, then retry this valid snapshot.
+          if (!/HMR transactions cannot be nested/i.test(String(err?.message || err))) break;
+          await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
         }
-      } catch {
+      }
+      if (lastErr) {
+        console.warn('[wechat-analysis] config persist failed:', lastErr?.message || lastErr);
         Object.assign(config, snap);
       }
     });
@@ -926,6 +971,16 @@ function registerRoutes(ctx, config, entry) {
     if (state.settings.workspaceDir) {
       reconcileRuns(state).then((changed) => { if (changed) persist(); }).catch(() => {});
     }
+    // 首次启动或升级到 v1.1：稍后在后台自动检测；缺失依赖会直接进入自动配置。
+    // 不用用户打开设置页，也不阻塞宿主启动；进度通过 /api/state 暴露给面板。
+    const startupTimer = setTimeout(() => {
+      autoCheckOnStartup(state, persist).catch(async (err) => {
+        state.envSetup = { ...state.envSetup, status: 'attention', step: '自动检测未完成', updatedAt: nowIso() };
+        state.autoConfig.lastFinishedAt = state.autoConfig.lastFinishedAt || nowIso();
+        try { await persist(); } catch {}
+      });
+    }, 1200);
+    try { startupTimer.unref?.(); } catch {}
   }
 
   function log(run, msg) {
@@ -973,7 +1028,11 @@ async function handle(req, res, svc, state, helpers) {
   }
 
   if (rel === '/api/state' && req.method === 'GET') return serveState(res, state);
-  if (rel === '/api/deps' && req.method === 'GET') return json(res, 200, await checkDeps(state.settings));
+  if (rel === '/api/deps' && req.method === 'GET') {
+    const deps = await checkDeps(state.settings);
+    state.runtimeDeps = deps;
+    return json(res, 200, deps);
+  }
   if (rel === '/api/models' && req.method === 'GET') return serveModels(res, svc);
   if (rel === '/api/groups' && req.method === 'GET') return serveGroups(res, state);
 
@@ -1028,11 +1087,13 @@ async function handle(req, res, svc, state, helpers) {
   }
 
   if (rel === '/api/check-deps' && req.method === 'POST') {
-    return json(res, 200, await checkDeps(state.settings));
+    const deps = await checkDeps(state.settings);
+    state.runtimeDeps = deps;
+    return json(res, 200, deps);
   }
 
   if (rel === '/api/configure' && req.method === 'POST') {
-    return json(res, 200, await configureEnv(state.settings));
+    return json(res, 200, await configureEnv(state, { auto: false, persist: helpers.persist }));
   }
 
   if (rel === '/api/presets' && req.method === 'POST') {
@@ -1556,7 +1617,9 @@ function serveState(res, state) {
     wechatDataDir: '',
     presets: state.presets,
     runs: state.runs.map(publicRun),
-    deps: null,
+    deps: state.runtimeDeps || null,
+    envSetup: state.envSetup || initialEnvSetup(),
+    autoConfig: state.autoConfig || null,
   });
 }
 
@@ -1679,7 +1742,7 @@ async function importCheck(py, mod) {
   return { ok, detail: ok ? `可导入 ${mod}（${py}）` : `无法导入 ${mod}：${shortText(r.err || r.out || '未知错误', 160)}` };
 }
 
-async function checkDeps(settings) {
+async function checkDepsLegacy(settings) {
   const d = defaultSettings();
   const cli = settings.weflowCliPath || d.weflowCliPath;
   const venv = settings.venvPythonPath || d.venvPythonPath;
@@ -1729,7 +1792,7 @@ async function checkDeps(settings) {
   return { ok: allOk, allOk, items, checkedAt: nowIso() };
 }
 
-async function configureEnv(settings) {
+async function configureEnvLegacy(settings) {
   const log = [];
   const d = defaultSettings();
   const cli = settings.weflowCliPath || d.weflowCliPath;
@@ -1769,6 +1832,468 @@ async function configureEnv(settings) {
   const fresh = await checkDeps(settings);
   log.push(fresh.allOk ? '配置完成：所有检查项均已就绪。' : '配置结束：仍有检查项未就绪，请查看下方明细与日志。');
   return { ...fresh, log };
+}
+
+/* ------------------------------------------------------------------ *
+ * v1.1 自动依赖配置
+ *
+ * 首次启动 → 自动检测；只要存在可自动修复的缺口，就由后台逐项补齐：
+ *   Node/npm → weflow-cli → weflow Python 环境 → 渲染环境 → 微信初始化
+ * 每一步都写入 state.envSetup 供面板实时展示，并在结束后落盘 autoConfig。
+ * 微信解密配置的自动初始化可能受系统权限/微信运行状态影响；若这一步无法
+ * 无人值守完成，会诚实停在该项并给出可操作提示，不会伪报“已就绪”。
+ * ------------------------------------------------------------------ */
+
+function initialEnvSetup() {
+  return {
+    version: PLUGIN_VERSION, status: 'scheduled', auto: false, step: '已安排首次自动检测…',
+    progress: 0, log: [], startedAt: '', finishedAt: '', updatedAt: '',
+  };
+}
+
+function pushEnvLog(state, msg) {
+  const env = state.envSetup;
+  if (!env || !Array.isArray(env.log)) return;
+  env.log.push(String(msg || '').replace(/\r?\n/g, ' ').slice(0, 500));
+  if (env.log.length > ENV_LOG_MAX) env.log = env.log.slice(-ENV_LOG_MAX);
+  env.updatedAt = nowIso();
+}
+
+function setEnvStep(state, progress, step) {
+  if (!state.envSetup) state.envSetup = initialEnvSetup();
+  state.envSetup.progress = Math.max(0, Math.min(100, Number(progress) || 0));
+  state.envSetup.step = step;
+  state.envSetup.updatedAt = nowIso();
+}
+
+function safeProcSnippet(r, limit = 260) {
+  let t = String(r?.err || r?.out || '').trim();
+  if (!t) return '';
+  t = t
+    .replace(/\b(?:sk|ghp|gho|ghs|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{8,}/gi, '[已隐藏]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [已隐藏]')
+    .replace(/\s+/g, ' ');
+  return shortText(t, limit);
+}
+
+async function resolveWeFlowCli(settings) {
+  const d = defaultSettings();
+  const managed = path.join(MANAGED_DEPS_DIR, 'node_modules', 'weflow-cli', 'cli.cjs');
+  const candidates = [settings.weflowCliPath, d.weflowCliPath, managed].filter(Boolean);
+  for (const p of [...new Set(candidates)]) {
+    if (await isFile(p)) return { found: true, path: p };
+  }
+  return { found: false, path: candidates[0] || managed };
+}
+
+function discoverNpmCli(nodeExe) {
+  const dirs = [];
+  if (nodeExe && path.isAbsolute(nodeExe)) dirs.push(path.dirname(nodeExe));
+  dirs.push(path.dirname(findNode()));
+  const candidates = [];
+  for (const dir of dirs) {
+    candidates.push(path.join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'));
+    candidates.push(path.join(dir, 'node_modules', 'npm', 'bin', 'npm.js'));
+  }
+  candidates.push(path.join(APPDATA, 'npm', 'node_modules', 'npm', 'bin', 'npm-cli.js'));
+  for (const p of [...new Set(candidates)]) { try { if (fsSync.existsSync(p)) return p; } catch {} }
+  return '';
+}
+
+async function nodeRuntimeInfo() {
+  const exe = findNode();
+  const ver = await runCmd(exe, ['--version'], 8000);
+  const ok = ver.code === 0 && /^v\d+\./i.test(ver.out.trim());
+  let resolved = exe;
+  if (ok) {
+    const rr = await runCmd(exe, ['-p', 'process.execPath'], 8000);
+    if (rr.code === 0 && /node(?:\.exe)?$/i.test(rr.out.trim())) resolved = rr.out.trim();
+  }
+  const npmCli = ok ? discoverNpmCli(resolved) : '';
+  return { ok, version: ver.out.trim(), exe: resolved, resolved, npmCli, npmOk: !!npmCli };
+}
+
+async function checkRenderBrowser(py) {
+  if (!(await isFile(py))) return { ok: false, detail: '未找到渲染用 Python，无法验证浏览器。' };
+  const probe = [
+    'import os',
+    'from playwright.sync_api import sync_playwright',
+    'p = sync_playwright().start()',
+    'ok = False',
+    'tried = []',
+    'try:',
+    '    options = [{}, {"channel": "msedge"}]',
+    '    for ep in [r"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", r"C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"]:',
+    '        if os.path.isfile(ep): options.append({"executable_path": ep})',
+    '    for kw in options:',
+    '        try:',
+    '            b = p.chromium.launch(headless=True, **kw)',
+    '            b.close()',
+    '            ok = True',
+    '            break',
+    '        except Exception:',
+    '            pass',
+    'finally:',
+    '    p.stop()',
+    'print("BROWSER_OK" if ok else "BROWSER_FAIL")',
+    'raise SystemExit(0 if ok else 1)',
+  ].join('\n');
+  const r = await runCmd(py, ['-c', probe], 30000);
+  const ok = r.code === 0 && /\bBROWSER_OK\b/.test(r.out);
+  return { ok, detail: ok ? 'Chromium 或系统 Edge 可启动（无头模式验证）。' : 'Playwright 无法启动 Chromium/Edge；自动配置会尝试安装 Chromium，或可手动安装 Edge。' };
+}
+
+/**
+ * 依赖清单：Node/npm、weflow-cli、两项 Python 解密库、Playwright、真实浏览器、
+ * weflow 配置、contact.db。所有密钥只检查字段是否存在，绝不写入返回值或日志。
+ */
+async function checkDeps(settings) {
+  const d = defaultSettings();
+  const settingsSafe = settings || d;
+  const cliInfo = await resolveWeFlowCli(settingsSafe);
+  const cli = cliInfo.path;
+  const venv = settingsSafe.venvPythonPath || d.venvPythonPath;
+  const render = settingsSafe.renderPythonPath || d.renderPythonPath;
+  const cfgPath = settingsSafe.weflowConfigPath || d.weflowConfigPath;
+  const items = [];
+
+  const node = await nodeRuntimeInfo();
+  items.push({
+    key: 'node', label: 'Node.js 与 npm',
+    ok: node.ok && node.npmOk,
+    detail: node.ok
+      ? (node.npmOk ? `${node.version}，npm 可用。` : `${node.version}，但未找到 npm；自动安装 weflow-cli 需要 npm。`)
+      : '未找到 Node.js（需要 22 或更高版本）；可自动尝试安装，或从 nodejs.org 手动安装后重试。',
+  });
+
+  items.push({
+    key: 'weflowCli', label: 'weflow-cli',
+    ok: cliInfo.found,
+    detail: cliInfo.found ? `已就绪：${cli}` : '未找到 weflow-cli；首次自动配置会用 npm 安装到插件用户数据目录。',
+  });
+
+  for (const [key, label, mod] of [
+    ['sqlcipher3', 'sqlcipher3（读取微信库）', 'sqlcipher3'],
+    ['cryptography', 'cryptography（解密密钥）', 'cryptography'],
+  ]) {
+    const r = await importCheck(venv, mod);
+    items.push({ key, label, ok: r.ok, detail: r.detail });
+  }
+
+  const rp = await importCheck(render, 'playwright');
+  const rp2 = rp.ok ? await importCheck(render, 'PIL') : rp;
+  items.push({ key: 'playwright', label: 'Playwright 与 Pillow（渲染长图）', ok: rp2.ok, detail: rp2.ok ? 'Playwright 与 Pillow 均可导入。' : rp2.detail });
+  const browser = rp2.ok ? await checkRenderBrowser(render) : { ok: false, detail: '先安装 Playwright 与 Pillow，随后自动配置会继续验证浏览器。' };
+  items.push({ key: 'renderBrowser', label: 'Chromium / Edge 浏览器', ok: browser.ok, detail: browser.detail });
+
+  let cfg = null;
+  if (await isFile(cfgPath)) {
+    try { cfg = JSON.parse(await fs.readFile(cfgPath, 'utf8')); } catch {}
+  }
+  const cfgOk = !!(cfg && cfg.ntDbPath && cfg.contactDbPath && cfg.ntKey && cfg.contactKey);
+  items.push({
+    key: 'wechatConfig', label: '微信配置与密钥',
+    ok: cfgOk,
+    detail: cfgOk ? 'weflow 配置与密钥已就绪（密钥内容不展示）。' : '未找到有效的 weflow 配置/密钥；自动配置会尝试初始化，若系统要求授权或微信未运行，则需按提示完成一次人工确认。',
+  });
+
+  const contact = str(cfg?.contactDbPath, '');
+  const dbOk = contact ? await isFile(contact) : false;
+  items.push({
+    key: 'contactDb', label: '联系人数据库 contact.db',
+    ok: dbOk,
+    detail: dbOk ? 'contact.db 可读（仅只读访问）。' : '未找到 contact.db，请确认微信客户端已登录且数据目录有效。',
+  });
+
+  const allOk = items.every((i) => i.ok);
+  return { ok: allOk, allOk, items, checkedAt: nowIso(), version: PLUGIN_VERSION };
+}
+
+async function discoverRenderPython(preferred) {
+  const candidates = [];
+  if (preferred) candidates.push(preferred);
+  const d = defaultSettings();
+  candidates.push(d.renderPythonPath, path.join(LOCALAPPDATA, 'Python', 'bin', 'python.exe'));
+  for (const ver of ['314', '313', '312', '311', '310']) {
+    candidates.push(path.join(LOCALAPPDATA, 'Programs', 'Python', `Python${ver}`, 'python.exe'));
+  }
+  candidates.push(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Python312', 'python.exe'));
+  for (const p of [...new Set(candidates.filter(Boolean))]) {
+    if (await isFile(p)) return p;
+  }
+  for (const [cmd, prefix] of [['python', []], ['py', ['-3']], ['python3', []]]) {
+    const r = await runCmd(cmd, [...prefix, '-c', 'import sys; print(sys.executable)'], 8000);
+    const found = r.code === 0 ? r.out.trim().split(/\r?\n/).pop()?.trim() : '';
+    if (found && await isFile(found)) return found;
+  }
+  return '';
+}
+
+async function renderModulesOk(py) {
+  if (!py || !(await isFile(py))) return false;
+  const a = await importCheck(py, 'playwright');
+  if (!a.ok) return false;
+  const b = await importCheck(py, 'PIL');
+  return b.ok;
+}
+
+async function tryWingetInstall(pkgId, label, state) {
+  const probe = await runCmd('winget', ['--version'], 12000);
+  if (probe.code !== 0) {
+    pushEnvLog(state, `未找到 winget，无法自动安装 ${label}；请手动安装后点击「自动检查并修复」。`);
+    return false;
+  }
+  pushEnvLog(state, `未找到 ${label}，尝试通过 winget 自动安装（可能需要网络或 Windows 授权）…`);
+  const r = await runCmd('winget', [
+    'install', '--id', pkgId, '--exact', '--scope', 'user', '--silent',
+    '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity',
+  ], 900000);
+  if (r.code === 0) {
+    pushEnvLog(state, `winget 安装 ${label} 完成。`);
+    return true;
+  }
+  pushEnvLog(state, `winget 安装 ${label} 未成功（退出码 ${r.code}）：${safeProcSnippet(r, 180) || '无错误输出'}。`);
+  return false;
+}
+
+async function finishEnvSetup(state, persist, log, startIso, auto) {
+  const result = await checkDeps(state.settings);
+  state.runtimeDeps = result;
+  const ac = state.autoConfig;
+  ac.version = PLUGIN_VERSION;
+  ac.lastAttemptAt = startIso;
+  ac.lastFinishedAt = nowIso();
+  ac.lastAttemptOk = result.allOk;
+  if (!ac.firstRunAt) ac.firstRunAt = startIso;
+  const failed = result.items.filter((i) => !i.ok);
+  const finalLines = [...(Array.isArray(state.envSetup?.log) ? state.envSetup.log : []), result.allOk ? '自动配置完成：所有检查项均已就绪。' : '配置结束：仍有检查项未就绪，请查看上方明细与下方日志。'].slice(-ENV_LOG_MAX);
+  state.envSetup = {
+    ...state.envSetup,
+    version: PLUGIN_VERSION,
+    status: result.allOk ? 'ready' : 'attention',
+    auto: !!auto,
+    progress: 100,
+    step: result.allOk ? '环境已就绪' : `仍有 ${failed.length} 项需要处理`,
+    finishedAt: ac.lastFinishedAt,
+    updatedAt: nowIso(),
+    log: finalLines,
+  };
+  if (persist) { try { await persist(); } catch {} }
+  return { ...result, log: [...(Array.isArray(log?.log) ? log.log : []), finalLines[finalLines.length - 1]] };
+}
+
+async function configureEnv(state, opts = {}) {
+  if (state.__configurePromise) return state.__configurePromise;
+  const auto = !!opts.auto;
+  const persist = typeof opts.persist === 'function' ? opts.persist : null;
+  state.__configurePromise = (async () => {
+    const settings = state.settings;
+    const startIso = nowIso();
+    const log = [];
+    state.runtimeDeps = null;
+    state.envSetup = {
+      version: PLUGIN_VERSION, status: 'running', auto, step: '开始自动配置…', progress: 3,
+      log: ['开始自动检测本机依赖…'], startedAt: startIso, finishedAt: '', updatedAt: startIso,
+    };
+    const ac = state.autoConfig;
+    ac.attempts = (Number(ac.attempts) || 0) + 1;
+    if (!ac.firstRunAt) ac.firstRunAt = startIso;
+    ac.version = PLUGIN_VERSION;
+    if (persist) { try { await persist(); } catch {} }
+    const stepLog = (progress, title, line) => {
+      setEnvStep(state, progress, title);
+      if (line) { pushEnvLog(state, line); log.push(line); }
+    };
+    try {
+      stepLog(5, '正在检测已有依赖…', '正在检测已有依赖，已就绪的项目不会重复安装。');
+      const initial = await checkDeps(settings);
+      state.runtimeDeps = initial;
+      if (initial.allOk) {
+        pushEnvLog(state, '检测完成：所有依赖均已就绪，无需安装。');
+        return await finishEnvSetup(state, persist, { ...initial, log }, startIso, auto);
+      }
+
+      // 1) Node/npm 与 weflow-cli
+      let node = await nodeRuntimeInfo();
+      if (!node.ok) {
+        stepLog(8, '自动安装 Node.js…');
+        await tryWingetInstall('OpenJS.NodeJS.LTS', 'Node.js LTS', state);
+        node = await nodeRuntimeInfo();
+      }
+      let cliInfo = await resolveWeFlowCli(settings);
+      if (cliInfo.found) settings.weflowCliPath = cliInfo.path;
+      if (!cliInfo.found) {
+        stepLog(12, '自动安装 weflow-cli…', '未找到 weflow-cli，准备从 npm 安装到插件独立的用户数据目录（无需管理员权限）。');
+        if (node.ok && node.npmOk) {
+          try { await fs.mkdir(MANAGED_DEPS_DIR, { recursive: true }); } catch {}
+          const install = await runCmd(node.exe, [
+            node.npmCli, 'install', '--prefix', MANAGED_DEPS_DIR, '--no-audit', '--no-fund', '--loglevel=error', WEFLOW_CLI_PACKAGE,
+          ], 600000);
+          log.push(`npm 安装 weflow-cli 退出码：${install.code}`);
+          pushEnvLog(state, `npm 安装 weflow-cli 退出码：${install.code}${install.code !== 0 ? '；' + (safeProcSnippet(install, 180) || '无错误输出') : ''}`);
+          cliInfo = await resolveWeFlowCli(settings);
+          if (cliInfo.found) {
+            settings.weflowCliPath = cliInfo.path;
+            stepLog(24, 'weflow-cli 已安装', `weflow-cli 已安装：${cliInfo.path}`);
+          } else {
+            stepLog(24, 'weflow-cli 安装未完成', 'weflow-cli 安装后仍未找到 cli.cjs，请检查 npm 网络与上方错误。');
+          }
+        } else {
+          stepLog(20, 'weflow-cli 暂未安装', 'Node.js/npm 不可用，暂时无法自动安装 weflow-cli。');
+        }
+      } else {
+        stepLog(24, 'weflow-cli 已就绪', `weflow-cli 已就绪：${cliInfo.path}`);
+      }
+
+      // 2) weflow 自管 Python 环境（sqlcipher3 / cryptography）
+      const cli = settings.weflowCliPath;
+      if (cliInfo.found) {
+        const pre = await checkDeps(settings);
+        const venvReady = pre.items.find((i) => i.key === 'sqlcipher3')?.ok && pre.items.find((i) => i.key === 'cryptography')?.ok;
+        if (venvReady) {
+          stepLog(38, 'weflow Python 环境已就绪', 'sqlcipher3 与 cryptography 已可导入，跳过 setup。');
+        } else {
+          stepLog(38, '配置 weflow Python 环境…', '第一步：配置 weflow-cli 自管 Python 环境（sqlcipher3、cryptography）…');
+          const setup = await runCmd(node.exe || findNode(), [cli, 'setup', '--yes', '--non-interactive', '--json'], 900000);
+          log.push(`weflow setup 退出码：${setup.code}`);
+          pushEnvLog(state, `weflow setup 退出码：${setup.code}${setup.code !== 0 ? '；' + (safeProcSnippet(setup, 180) || '无错误输出') : ''}`);
+          if (await isFile(defaultSettings().venvPythonPath)) settings.venvPythonPath = defaultSettings().venvPythonPath;
+          stepLog(50, 'weflow Python 环境配置完成');
+        }
+      } else {
+        pushEnvLog(state, '尚无 weflow-cli，跳过其 Python 环境配置。');
+      }
+
+      // 3) 渲染环境：优先复用已装齐的 Python；缺包时在插件用户目录创建独立 venv。
+      stepLog(54, '检查报告渲染环境…');
+      let renderPy = await discoverRenderPython(settings.renderPythonPath);
+      if (!renderPy) {
+        await tryWingetInstall('Python.Python.3.12', 'Python 3.12', state);
+        renderPy = await discoverRenderPython(settings.renderPythonPath);
+      }
+      if (!renderPy) {
+        pushEnvLog(state, '未找到可用的 Python，无法安装 Playwright/Pillow；请安装 Python 3.10+ 后点击「自动检查并修复」。');
+      } else if (await renderModulesOk(renderPy)) {
+        settings.renderPythonPath = renderPy;
+        stepLog(72, '报告渲染环境已就绪', `Playwright 与 Pillow 已安装在：${renderPy}`);
+      } else {
+        const venvDir = path.join(MANAGED_DEPS_DIR, 'render-venv');
+        const vpy = process.platform === 'win32' ? path.join(venvDir, 'Scripts', 'python.exe') : path.join(venvDir, 'bin', 'python');
+        let targetPy = await isFile(vpy) ? vpy : '';
+        if (!targetPy) {
+          stepLog(58, '创建独立渲染环境…', '当前 Python 缺少 Playwright/Pillow，创建插件独立的渲染虚拟环境；不影响系统 Python。');
+          try { await fs.mkdir(MANAGED_DEPS_DIR, { recursive: true }); } catch {}
+          const mk = await runCmd(renderPy, ['-m', 'venv', venvDir], 180000);
+          pushEnvLog(state, `创建渲染虚拟环境退出码：${mk.code}${mk.code !== 0 ? '；' + (safeProcSnippet(mk, 170) || '无错误输出') : ''}`);
+          if (mk.code === 0 && await isFile(vpy)) targetPy = vpy;
+        }
+        if (targetPy) {
+          settings.renderPythonPath = targetPy;
+          stepLog(62, '安装 Playwright 与 Pillow…', '正在安装 Playwright 与 Pillow（首次可能需要几分钟）…');
+          const pip = await runCmd(targetPy, ['-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', 'playwright', 'pillow'], 900000);
+          log.push(`pip 安装渲染依赖退出码：${pip.code}`);
+          pushEnvLog(state, `pip 安装渲染依赖退出码：${pip.code}${pip.code !== 0 ? '；' + (safeProcSnippet(pip, 180) || '无错误输出') : ''}`);
+          if (pip.code === 0 && await renderModulesOk(targetPy)) {
+            stepLog(72, '渲染依赖已安装', 'Playwright 与 Pillow 安装成功。');
+          } else {
+            stepLog(72, '渲染依赖尚未就绪', 'pip 安装后仍无法导入 Playwright/Pillow；可手动查看网络/代理后重试。');
+          }
+        } else {
+          pushEnvLog(state, `无法创建独立渲染虚拟环境，改用现有 Python 安装（${renderPy}）。`);
+          const pip = await runCmd(renderPy, ['-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', 'playwright', 'pillow'], 900000);
+          pushEnvLog(state, `pip 安装渲染依赖退出码：${pip.code}`);
+          if (pip.code === 0 && await renderModulesOk(renderPy)) settings.renderPythonPath = renderPy;
+        }
+        if (settings.renderPythonPath && await renderModulesOk(settings.renderPythonPath)) {
+          const rb = await checkRenderBrowser(settings.renderPythonPath);
+          if (!rb.ok) {
+            stepLog(78, '安装 Chromium 浏览器…', '未找到可用 Chromium/Edge，正在下载 Playwright Chromium（约 150 MB，可能需要几分钟）…');
+            const bi = await runCmd(settings.renderPythonPath, ['-m', 'playwright', 'install', 'chromium'], 900000);
+            pushEnvLog(state, `Playwright Chromium 安装退出码：${bi.code}${bi.code !== 0 ? '；' + (safeProcSnippet(bi, 180) || '无错误输出') : ''}`);
+          } else {
+            stepLog(78, '浏览器已就绪', 'Chromium 或系统 Edge 可正常启动。');
+          }
+        }
+      }
+
+      // 4) weflow 配置与密钥。已有配置时绝不重跑 init / refresh，避免打断微信或重新提取。
+      stepLog(84, '检查微信数据配置…');
+      let cfgOk = false;
+      try {
+        const cfgPath = settings.weflowConfigPath || defaultSettings().weflowConfigPath;
+        const c = JSON.parse(await fs.readFile(cfgPath, 'utf8'));
+        cfgOk = !!(c && c.ntDbPath && c.contactDbPath && c.ntKey && c.contactKey);
+      } catch {}
+      if (!cfgOk && cliInfo.found && node.ok) {
+        pushEnvLog(state, '未发现可用的微信配置，尝试自动初始化；过程中微信可能需要保持登录，若系统弹出授权请允许。');
+        const init = await runCmd(node.exe || findNode(), [cli, 'init'], 900000);
+        pushEnvLog(state, `微信初始化退出码：${init.code}${init.code !== 0 ? '；' + (safeProcSnippet(init, 200) || '无错误输出') : ''}`);
+      } else if (!cfgOk) {
+        pushEnvLog(state, 'weflow-cli 尚未就绪，无法自动初始化微信配置。');
+      } else {
+        pushEnvLog(state, '微信配置与密钥已存在，保持原配置不变。');
+      }
+
+      stepLog(94, '正在做最后的就绪检查…');
+      return await finishEnvSetup(state, persist, { ...initial, log }, startIso, auto);
+    } catch (e) {
+      pushEnvLog(state, '自动配置遇到异常：' + shortText(e?.message || e, 220));
+      try {
+        const result = await checkDeps(state.settings);
+        state.runtimeDeps = result;
+        state.envSetup.status = result.allOk ? 'ready' : 'attention';
+        state.envSetup.step = result.allOk ? '环境已就绪' : '自动配置未完成，请按日志排查';
+      } catch {}
+      state.envSetup.finishedAt = nowIso();
+      state.envSetup.progress = 100;
+      state.autoConfig.lastFinishedAt = state.envSetup.finishedAt;
+      state.autoConfig.lastAttemptAt = startIso;
+      state.autoConfig.lastAttemptOk = state.envSetup.status === 'ready';
+      if (persist) { try { await persist(); } catch {} }
+      return { ...(state.runtimeDeps || { ok: false, allOk: false, items: [] }), log };
+    } finally {
+      state.__configurePromise = null;
+    }
+  })();
+  return state.__configurePromise;
+}
+
+async function autoCheckOnStartup(state, persist) {
+  if (state.__configurePromise) return state.__configurePromise;
+  const started = nowIso();
+  state.envSetup = {
+    version: PLUGIN_VERSION, status: 'checking', auto: true, step: '正在自动检测本机依赖…', progress: 2,
+    log: ['首次启动自动检测：正在检查 Node/npm、weflow-cli、Python 库、浏览器与微信配置…'],
+    startedAt: started, finishedAt: '', updatedAt: started,
+  };
+  const deps = await checkDeps(state.settings);
+  state.runtimeDeps = deps;
+  if (deps.allOk) {
+    const ac = state.autoConfig;
+    const changed = !ac.firstRunAt || !ac.lastFinishedAt || ac.version !== PLUGIN_VERSION || !ac.lastAttemptOk;
+    if (!ac.firstRunAt) ac.firstRunAt = started;
+    ac.lastFinishedAt = nowIso();
+    ac.lastAttemptAt = started;
+    ac.lastAttemptOk = true;
+    ac.version = PLUGIN_VERSION;
+    state.envSetup = { ...state.envSetup, status: 'ready', progress: 100, step: '环境已就绪', finishedAt: ac.lastFinishedAt, updatedAt: nowIso() };
+    state.envSetup.log.push('自动检测完成：全部依赖已就绪，无需安装。');
+    if (changed) { try { await persist(); } catch {} }
+    return deps;
+  }
+  const ac = state.autoConfig;
+  // 第一次启动（或上次自动配置中途被关闭）自动修复；完成后只自动检测，不反复重装。
+  if (!ac.firstRunAt || !ac.lastFinishedAt) {
+    state.envSetup.log.push(`发现 ${deps.items.filter((i) => !i.ok).length} 项未就绪，开始自动配置（无需手动操作）…`);
+    return configureEnv(state, { auto: true, persist });
+  }
+  state.envSetup = {
+    ...state.envSetup, status: 'attention', progress: 100,
+    step: `发现 ${deps.items.filter((i) => !i.ok).length} 项待处理`,
+    finishedAt: nowIso(), updatedAt: nowIso(),
+  };
+  state.envSetup.log.push('自动检测完成：部分依赖仍未就绪。点击「自动检查并修复」可再次尝试配置。');
+  return deps;
 }
 
 /* ------------------------------------------------------------------ *
@@ -3648,3 +4173,10 @@ async function executeRun(runId, svc, state, helpers, signal) {
     await helpers.persist();
   }
 }
+
+// 仅用于本仓库离线测试脚本；不是远程 API，也不会暴露到界面。
+export const __test = {
+  version: PLUGIN_VERSION, managedDepsDir: MANAGED_DEPS_DIR,
+  initialEnvSetup, checkDeps, configureEnv, autoCheckOnStartup, normalizeSettings,
+  discoverRenderPython, checkRenderBrowser, resolveWeFlowCli, nodeRuntimeInfo,
+};
