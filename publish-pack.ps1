@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$src = 'C:\DeepSeek works\插件创造\wechat-analysis'
+$src = Split-Path -Parent $MyInvocation.MyCommand.Path
 $stage = Join-Path $env:TEMP 'wechat-analysis-npm-stage'
 $gitUrl = 'https://github.com/no-drool-cat/dsh-wechat-analysis.git'
 
@@ -23,12 +23,12 @@ $pkg.bugs = [ordered]@{ url = 'https://github.com/no-drool-cat/dsh-wechat-analys
 $pkg.author = 'no-drool-cat'
 $pkg.license = 'MIT'
 $pkg.keywords = @('deepseek-harness','dsh-plugin','wechat','group-chat','chat-analysis','report','recommendations')
-$pkg | ConvertTo-Json -Depth 20 | Set-Content -Encoding UTF8 -NoNewline $pkgPath
+[System.IO.File]::WriteAllText($pkgPath, ($pkg | ConvertTo-Json -Depth 20), (New-Object System.Text.UTF8Encoding($false)))
 
 $patchPath = Join-Path $stage 'cordis.patch.yml'
 $patch = Get-Content -Raw -Encoding UTF8 $patchPath
 $patch = $patch -replace "'@local/wechat-analysis'", "'dsh-wechat-analysis'"
-Set-Content -Encoding UTF8 -NoNewline $patchPath $patch
+[System.IO.File]::WriteAllText($patchPath, $patch, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host '[3/5] npm pack dry-run'
 Push-Location $stage
