@@ -15,7 +15,7 @@ Write-Host '[2/5] adjust package metadata for npm'
 $pkgPath = Join-Path $stage 'package.json'
 $pkg = Get-Content -Raw -Encoding UTF8 $pkgPath | ConvertFrom-Json
 $pkg.name = 'dsh-wechat-analysis'
-$pkg.description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.'
+$pkg.description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations. Contact: hello@haozilinag.com; QQ group: 248780384.'
 $pkg.PSObject.Properties.Remove('private')
 $pkg.repository = [ordered]@{ type = 'git'; url = $gitUrl }
 $pkg.homepage = 'https://github.com/no-drool-cat/dsh-wechat-analysis#readme'

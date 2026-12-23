@@ -28,6 +28,15 @@
 
 同一份群聊，换一个读者、换一个目的，就应该得到一份不同的报告。这就是这套模板和报告引擎的出发点。
 
+## 联系作者
+
+用着顺手，或者遇到了问题，都欢迎来聊聊：使用反馈、问题交流、模板建议或定制需求，可以通过以下方式联系我。
+
+- **邮箱：** [hello@haozilinag.com](mailto:hello@haozilinag.com)
+- **QQ 交流群：** 248780384（扫码加入）
+
+<p><img src="dist/contact/qq-group.png" width="180" height="180" alt="QQ 群 248780384 的二维码"></p>
+
 ## 为什么值得装
 
 - **为读者而写，不只为群而写。** 10 套角色模板各自定义了读者、目的、分析模块与建议重点，不是把同一份摘要换个名字。
@@ -177,12 +186,15 @@ dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis.git
 index.js / dist/ / client.js     DeepSeek Harness 宿主路由、分析编排与创意工作台前端
 engine/                         取数、报告构建、质检与 PNG 渲染
 locale/                         插件市场多语言标题与介绍
+dist/contact/                   联系作者二维码等静态素材
 docs/assets/screenshots/        README 真实界面与报告引擎截图（合成演示数据）
 ```
 
 ## English
 
 **WeChat Group Digest** is a [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) plugin that turns WeChat group history into a visual, evidence-grounded Chinese report — and an actionable brief. Pick one of 10 role-specific templates (group owner, moderator, opinion leader, event planner, brand team, creator, new member, knowledge keeper, and more), or let an Agent turn an existing report, image, or web page into a new template. Each report opens with a one-sentence verdict and charts, then unwraps the discussion threads, annotated quotes, evidence-based member profiles, shared-link hotspots, and **purpose-specific recommendations** tied to data, evidence, concrete next steps, and success signals. Export a self-contained HTML report or a long PNG; reports use group nicknames only. Install with `dsh plugin add https://github.com/no-drool-cat/dsh-wechat-analysis.git`. All screenshots in this README show the real plugin UI and report engine with synthetic demo data.
+
+**Contact:** email [hello@haozilinag.com](mailto:hello@haozilinag.com) or join the QQ group **248780384** (QR code in the [联系作者](#联系作者) section above).
 
 **Zero-setup dependency bootstrap (v1.1+):** on first launch the plugin checks its environment in the background and automatically fills fixable gaps — installing `weflow-cli` into a private per-user npm prefix, running its non-interactive setup, creating an isolated render virtualenv with Playwright, Pillow and a verified Chromium/Edge runtime, and attempting the initial WeChat configuration only when no valid configuration exists. Existing weflow configuration and keys are never overwritten. If WeChat requires an OS authorization prompt or is not running, setup stops on that item with a clear status and log instead of claiming success. “Check & configure automatically” remains available at any time; progress is shown live under Dependencies & Quality. See `README` section “依赖自动配置” for the complete behavior and safety boundaries.
 

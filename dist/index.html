@@ -20,10 +20,47 @@
     <main id="settings-root" class="page" aria-label="设置" hidden></main>
     <main id="deps-root" class="page" aria-label="依赖与质检" hidden></main>
 
-    <footer class="site-foot">
-      <span>微信聊天记录分析</span>
-      <span class="dot-sep" aria-hidden="true">·</span>
-      <span>仅读取本机聊天记录，报告只使用群昵称 / 群内显示名</span>
+    <footer class="site-foot" id="contact" aria-labelledby="contact-title">
+      <div class="foot-contact">
+        <div class="foot-contact-copy">
+          <span class="foot-kicker"><span class="foot-pulse" aria-hidden="true"></span>联系作者 · CONTACT</span>
+          <h2 class="foot-title" id="contact-title">用着顺手，或遇到了问题，<br>都欢迎来聊聊。</h2>
+          <p class="foot-lead">使用反馈、问题交流、模板建议或定制需求，可以通过邮箱或 QQ 群找到我。</p>
+          <div class="foot-channels">
+            <div class="foot-channel">
+              <span class="foot-channel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 6 8-6"/></svg>
+              </span>
+              <span class="foot-channel-body">
+                <span class="foot-label">邮箱</span>
+                <a class="foot-value" href="mailto:hello@haozilinag.com">hello@haozilinag.com</a>
+              </span>
+              <button type="button" class="foot-copy" data-action="copy-email" aria-label="复制邮箱地址">复制</button>
+            </div>
+            <div class="foot-channel">
+              <span class="foot-channel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.5-3.2 2.8-5 6-5s5.5 1.8 6 5"/><path d="M16 5.6a3 3 0 0 1 0 5.8M17.5 14.8c1.8.6 3 2.2 3.5 4.7"/></svg>
+              </span>
+              <span class="foot-channel-body">
+                <span class="foot-label">QQ 交流群</span>
+                <b class="foot-value">248780384</b>
+              </span>
+              <button type="button" class="foot-copy" data-action="copy-qq" aria-label="复制 QQ 群号">复制群号</button>
+            </div>
+          </div>
+        </div>
+        <figure class="foot-qr">
+          <div class="foot-qr-frame">
+            <img class="foot-qr-img" src="./static/contact/qq-group.png" width="156" height="156" alt="QQ 群 248780384 的二维码" loading="lazy" decoding="async">
+          </div>
+          <figcaption><strong>QQ 群</strong><span>扫码加入 · 248780384</span></figcaption>
+        </figure>
+      </div>
+      <div class="foot-legal">
+        <span>微信聊天记录分析</span>
+        <span class="dot-sep" aria-hidden="true">·</span>
+        <span>仅读取本机聊天记录，报告只使用群昵称 / 群内显示名</span>
+      </div>
     </footer>
   </div>
 

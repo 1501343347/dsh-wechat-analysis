@@ -29,7 +29,7 @@ const DIST = path.join(__dirname, 'dist');
 const HOME = os.homedir();
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
-const PLUGIN_VERSION = '1.1.0';
+const PLUGIN_VERSION = '1.1.1';
 // 自动配置安装的依赖放在用户数据目录，不污染系统 Python，也不依赖 npm -g 权限。
 const MANAGED_DEPS_DIR = process.env.DSH_WA_MANAGED_DEPS_DIR || (process.platform === 'win32'
   ? path.join(LOCALAPPDATA, 'DSHWeChatAnalysis', 'deps')

@@ -24,7 +24,7 @@ $tag = "v$version"
 $pkg = [ordered]@{
   name = 'dsh-wechat-analysis'
   version = $version
-  description = 'DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.'
+  description = $orig.description
   type = 'module'
   exports = $orig.exports
   files = $orig.files
@@ -63,6 +63,7 @@ $releaseBody = @(
   '',
   '- **Zero-setup dependency bootstrap (v1.1)**: first launch checks Node/npm, weflow-cli, Python rendering libraries, browser and WeChat configuration; fixable gaps are filled in order, with live status and honest manual steps when OS permission or login is required.',
   '- **10 role-based templates** for group owners, moderators, opinion leaders, event planners, creators, brands, new members and more.',
+  '- **Contact & feedback (v1.1.1)**: email hello@haozilinag.com or join QQ group 248780384. The QR code and contact details are available in the plugin footer and README.',
   '- A one-sentence verdict, activity charts, discussion threads with quoted evidence, annotated quotes and evidence-based member profiles.',
   '- **Purpose-specific recommendations**: what to address, the evidence behind it, concrete steps and how to tell whether it worked.',
   '- Generate reusable templates from an existing report, image or web page; export a self-contained HTML report and long PNG.',

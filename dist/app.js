@@ -38,6 +38,7 @@
     arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 6 8-6"/>',
     folder: '<path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.6l2 2.5H18A2.5 2.5 0 0 1 20.5 10v6.5A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-9Z"/>',
     terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M12.5 15H17"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -753,6 +754,7 @@
         mkTab('deps', 'plug', '依赖与质检') +
       '</nav>' +
       '<div class="topbar-actions">' +
+        '<a class="contact-top" href="#contact" title="联系作者 · 邮箱与 QQ 群" aria-label="联系作者：邮箱与 QQ 群">' + icon('mail') + '<span>联系作者</span></a>' +
         '<button type="button" class="icon-btn top-refresh' + (state.manualRefreshing ? ' is-spinning' : '') + '" data-action="manual-refresh" title="刷新状态" aria-label="刷新状态">' + icon('refresh') + '</button>' +
       '</div>' +
     '</div>';
@@ -3569,6 +3571,8 @@
       case 'pick-workspace': pickWorkspace(); break;
       case 'toggle-ws-form': toggleWsForm(); break;
       case 'copy-path': copyText(el.getAttribute('data-path') || ''); break;
+      case 'copy-email': copyText('hello@haozilinag.com', '邮箱已复制到剪贴板', '复制失败，请手动选中邮箱地址复制。'); break;
+      case 'copy-qq': copyText('248780384', 'QQ 群号已复制到剪贴板', '复制失败，请手动选中 QQ 群号复制。'); break;
       case 'open-editor-new': openEditor(blankPresetForNew(), 'new'); break;
       case 'quick-preset': openQuickTemplate(el.getAttribute('data-kind')); break;
       case 'edit-preset': { var p = findPreset(el.getAttribute('data-id')); if (p) openEditor(clone(p), 'edit'); else toast('找不到该预设，可能已被删除。', 'error'); break; }
@@ -3683,7 +3687,7 @@
     }
   }
 
-  async function copyText(text) {
+  async function copyText(text, okMsg, failMsg) {
     text = str(text);
     if (!text) return;
     var ok = false;
@@ -3706,7 +3710,7 @@
         document.body.removeChild(ta);
       } catch (e) { ok = false; }
     }
-    toast(ok ? '路径已复制到剪贴板' : '复制失败，请手动选中路径复制。', ok ? 'ok' : 'error');
+    toast(ok ? (okMsg || '路径已复制到剪贴板') : (failMsg || '复制失败，请手动选中路径复制。'), ok ? 'ok' : 'error');
   }
 
   function onVisibilityChange() {

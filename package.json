@@ -1,7 +1,7 @@
 {
   "name": "@local/wechat-analysis",
-  "version": "1.1.0",
-  "description": "DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations.",
+  "version": "1.1.1",
+  "description": "DeepSeek Harness plugin that turns WeChat group chats into visual, evidence-grounded and actionable Chinese insight reports, with 10 role-based templates and purpose-specific recommendations. Contact: hello@haozilinag.com; QQ group: 248780384.",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
